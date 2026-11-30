@@ -1,0 +1,45 @@
+<app-lld-header
+  title="LLD Viewer"
+  [hierarchyTags]="hierarchyTags"
+  [viewSelectConfig]="viewSelectConfig"
+  (viewChange)="onViewChange($event)"
+  (unitChange)="onUnitChange($event)"
+></app-lld-header>
+
+<!-- matTabContent: only the open tab exists, so the Daily and Monthly bars
+     never call the API at the same time (the host cancels parallel calls
+     sharing a token). A tab opened again starts from its last submit. -->
+<mat-tab-group class="lld-viewer-tabs" animationDuration="0ms">
+  <mat-tab label="Daily LD">
+    <ng-template matTabContent>
+      <app-nx-lld-ld-filter
+        [viewSelection]="viewSelection"
+        [unit]="selectedUnit"
+        [periodType]="PeriodType.Daily"
+        [selection]="dailySelection"
+        (submitted)="dailySelection = $event"
+      ></app-nx-lld-ld-filter>
+      <!-- TODO: the trend, given [selection]="dailySelection". -->
+      <pre class="lld-viewer-placeholder">Trend (next) gets: {{ dailySelection | json }}</pre>
+    </ng-template>
+  </mat-tab>
+  <mat-tab label="Monthly LD">
+    <ng-template matTabContent>
+      <app-nx-lld-ld-filter
+        [viewSelection]="viewSelection"
+        [unit]="selectedUnit"
+        [periodType]="PeriodType.Monthly"
+        [selection]="monthlySelection"
+        (submitted)="monthlySelection = $event"
+      ></app-nx-lld-ld-filter>
+      <!-- TODO: the trend, given [selection]="monthlySelection". -->
+      <pre class="lld-viewer-placeholder">Trend (next) gets: {{ monthlySelection | json }}</pre>
+    </ng-template>
+  </mat-tab>
+  <mat-tab label="Future LD">
+    <ng-template matTabContent><p class="lld-viewer-placeholder">Future LD — to come.</p></ng-template>
+  </mat-tab>
+  <mat-tab label="Live LD">
+    <ng-template matTabContent><p class="lld-viewer-placeholder">Live LD — to come.</p></ng-template>
+  </mat-tab>
+</mat-tab-group>

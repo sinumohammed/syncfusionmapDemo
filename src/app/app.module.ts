@@ -13,10 +13,11 @@ import { TrendDashboardComponent } from "./pages/trend-dashboard/trend-dashboard
 import { ImageMapDashboardComponent } from "./pages/image-map-dashboard/image-map-dashboard.component";
 import { LldConfigComponent } from "./pages/lld-config/lld-config.component";
 import { LldSplitComponent } from "./pages/lld-split/lld-split.component";
+import { LldViewerComponent } from "./pages/lld-viewer/lld-viewer.component";
 import { LldHeaderModule } from "./pages/lld-split/lld-header.module";
 
 @NgModule({
-  declarations: [AppComponent, MapDashboardComponent, TrendDashboardComponent, ImageMapDashboardComponent, LldConfigComponent, LldSplitComponent],
+  declarations: [AppComponent, MapDashboardComponent, TrendDashboardComponent, ImageMapDashboardComponent, LldConfigComponent, LldSplitComponent, LldViewerComponent],
   // BrowserAnimationsModule is root-only (Angular's animation engine is a
   // single app-wide provider) — the one exception to every other module
   // here being a self-contained per-feature import (NxCircularChartModule

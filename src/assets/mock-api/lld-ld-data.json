@@ -1,0 +1,20 @@
+{
+  "IsValid": true,
+  "Status": true,
+  "StatusMessage": null,
+  "ErrorMessage": null,
+  "Value": {
+    "RefreshDate": "2026-10-31T00:00:00",
+    "BSW": 50,
+    "TGOR": 30,
+    "RF": 67,
+    "MinimumBarName": "SEPARATORS",
+    "MinimumBar": 2311.09,
+    "ScheduledDeferment": 43.93,
+    "UnScheduledDeferment": 21.63,
+    "UnExplained": -107,
+    "TotalProduction": 2352.24,
+    "ActualBSW": 51.77,
+    "ActualTGOR": 1002.12
+  }
+}

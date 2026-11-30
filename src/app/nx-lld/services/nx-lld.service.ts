@@ -14,6 +14,9 @@ import {
   LldGroupTypeOption,
   LldGroupTypeResponse,
   LldGroupWithSubGroups,
+  LldLdData,
+  LldLdDataRequest,
+  LldLdDataResponse,
   LldLookups,
   LldSaveViewRequest,
   LldSeries,
@@ -24,7 +27,8 @@ import {
   LldViewResponse,
   LldViewStatus,
   parseUnits,
-  toGroupTypeOptions
+  toGroupTypeOptions,
+  toLdData
 } from "../model/nx-lld.model";
 
 // Real host endpoints (see getSubsurfaces() / getStations()).
@@ -60,6 +64,9 @@ export const LLD_SERIES_URL = "LimitDiagram/GetLDSeries";
 // mock answers both. Save = add (no id) AND edit (with id), same URL.
 export const LLD_SAVE_SERIES_SUBGROUP_URL = "LimitDiagram/SaveLDSubGroup";
 export const LLD_DELETE_SERIES_SUBGROUP_URL = "LimitDiagram/DeleteLDSubGroup";
+// TODO(host): the LLD viewer's data call (BSW / TGOR / RF / Minimum Bar /
+// deferments …) — URL, request and response are guesses; the mock answers.
+export const LLD_LD_DATA_URL = "LimitDiagram/GetLDData";
 
 // TODO(host): real endpoints not known yet. Save = add (no id) AND edit
 // (with id), same URL; delete by id.
@@ -86,6 +93,8 @@ const MOCK_GROUP_TYPES_URL = "assets/mock-api/lld-group-types.json";
 const MOCK_SERIES_URL = "assets/mock-api/lld-series.json";
 // The real GetEquipmentByGroupId response — the mock returns it for every group.
 const MOCK_EQUIPMENTS_URL = "assets/mock-api/lld-equipments.json";
+// A made-up LD data response; the mock adjusts it to the request.
+const MOCK_LD_DATA_URL = "assets/mock-api/lld-ld-data.json";
 // Who the mock "server" stamps as a view's creator / modifier (the real API
 // takes the logged-in user).
 const MOCK_USER = "1337";
@@ -612,6 +621,24 @@ export class NxLldService {
   }
   private readonly seriesCache = new Map<number, Observable<LldSeries[]>>();
 
+  // ----------------------------------------------------------- LD data
+  // The LLD viewer's numbers for one view / unit / period / date. Not
+  // cached here — the server caches, and RefreshCache true makes it
+  // recalculate.
+  getLdData(request: LldLdDataRequest, token: string): Observable<LldLdData> {
+    // TEMP: to check the GetLDData payload while testing — remove afterwards.
+    console.log("[LLD] GetLDData payload", request);
+    if (USE_MOCK) {
+      return this.http.get<LldApiResult<LldLdDataResponse>>(MOCK_LD_DATA_URL).pipe(
+        delay(MOCK_LATENCY_MS),
+        map(result => toLdData(mockLdData(unwrapResult(result), request)))
+      );
+    }
+    return this.post<LldApiResult<LldLdDataResponse>>(LLD_LD_DATA_URL, request, token).pipe(
+      map(result => toLdData(unwrapResult(result)))
+    );
+  }
+
   // ------------------------------------------------------------ groups
   // One view's groups in display order: GetLDGroupDetails with the LDID and
   // GID 0 in the query string (…/GetLDGroupDetails?LDID=7&GID=0), the
@@ -840,4 +867,29 @@ export class NxLldService {
 // carries the message (see apiErrorMessage()).
 function mockError(status: number, message: string): Observable<never> {
   return throwError(() => new HttpErrorResponse({ status, statusText: "Mock error", error: { message } }));
+}
+
+// What the server might do with the request, so the screen reacts: the
+// manual values are echoed back and move the totals, the date and unit
+// shift the numbers a little. No date -> the Refresh Date's.
+function mockLdData(row: LldLdDataResponse, request: LldLdDataRequest): LldLdDataResponse {
+  const seed = [request.LDID, request.Unit, request.PeriodType, request.Date ?? ""].join("|");
+  const shift = (seed.split("").reduce((sum, c) => sum + c.charCodeAt(0), 0) % 40) - 20;
+  const bsw = request.BSW ?? row.BSW;
+  const tgor = request.TGOR ?? row.TGOR;
+  const round = (n: number): number => Math.round(n * 100) / 100;
+  return {
+    ...row,
+    BSW: bsw,
+    TGOR: tgor,
+    RF: request.IsManualRF ? request.RF : row.RF,
+    MinimumBar: round((row.MinimumBar ?? 0) + shift * 3.1),
+    ScheduledDeferment: round((row.ScheduledDeferment ?? 0) + shift * 0.4),
+    UnScheduledDeferment: round((row.UnScheduledDeferment ?? 0) + shift * 0.2),
+    TotalProduction: round((row.TotalProduction ?? 0) + shift * 2.7 - ((bsw ?? 0) - (row.BSW ?? 0)) * 4),
+    ActualBSW: round((row.ActualBSW ?? 0) + shift * 0.05),
+    ActualTGOR: round((row.ActualTGOR ?? 0) + shift * 1.3),
+    // A refresh "recalculates": today's date as the new Refresh Date.
+    RefreshDate: request.RefreshCache ? new Date().toISOString().slice(0, 10) + "T00:00:00" : row.RefreshDate
+  };
 }

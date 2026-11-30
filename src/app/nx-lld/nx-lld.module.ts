@@ -1,7 +1,7 @@
 import { CommonModule } from "@angular/common";
 import { HttpClientModule } from "@angular/common/http";
 import { NgModule } from "@angular/core";
-import { ReactiveFormsModule } from "@angular/forms";
+import { FormsModule, ReactiveFormsModule } from "@angular/forms";
 import { MatButtonModule } from "@angular/material/button";
 import { MatCheckboxModule } from "@angular/material/checkbox";
 import { MatDialogModule } from "@angular/material/dialog";
@@ -19,6 +19,7 @@ import { NxLldConfigComponent } from "./nx-lld-config.component";
 import { NxLldConfirmDialogComponent } from "./nx-lld-confirm-dialog.component";
 import { NxLldGroupDialogComponent } from "./nx-lld-group-dialog.component";
 import { NxLldGroupsComponent } from "./nx-lld-groups.component";
+import { NxLldLdFilterComponent } from "./nx-lld-ld-filter.component";
 import { NxLldRowActionsCellComponent } from "./nx-lld-row-actions-cell.component";
 import { NxLldSeriesSubGroupDialogComponent } from "./nx-lld-series-subgroup-dialog.component";
 import { NxLldSubGroupDialogComponent } from "./nx-lld-subgroup-dialog.component";
@@ -32,6 +33,8 @@ import { NxLldViewDialogComponent } from "./nx-lld-view-dialog.component";
 // host's header, and <app-nx-lld-view-details> / <app-nx-lld-groups> /
 // <app-nx-lld-subgroups> (in tabs), each given the pick as
 // [viewSelection]='{"LDID":[id]}'.
+// The LLD viewer: <app-nx-lld-ld-filter> in its Daily / Monthly LD tabs,
+// given the same [viewSelection] plus [unit] and [periodType].
 // Needs BrowserAnimationsModule at the root for its Material dialogs, and
 // AG Grid's ag-grid.css + ag-theme-alpine.css in the global styles (the
 // Groups tab's grid).
@@ -46,11 +49,13 @@ import { NxLldViewDialogComponent } from "./nx-lld-view-dialog.component";
     NxLldViewDetailsComponent,
     NxLldGroupsComponent,
     NxLldRowActionsCellComponent,
-    NxLldSubGroupsComponent
+    NxLldSubGroupsComponent,
+    NxLldLdFilterComponent
   ],
   imports: [
     CommonModule,
     HttpClientModule,
+    FormsModule,
     ReactiveFormsModule,
     MatButtonModule,
     MatCheckboxModule,
@@ -68,6 +73,13 @@ import { NxLldViewDialogComponent } from "./nx-lld-view-dialog.component";
   ],
   // MatTabsModule too, for the host page that puts the Groups / Sub-groups
   // components in tabs.
-  exports: [NxLldConfigComponent, NxLldViewDetailsComponent, NxLldGroupsComponent, NxLldSubGroupsComponent, MatTabsModule]
+  exports: [
+    NxLldConfigComponent,
+    NxLldViewDetailsComponent,
+    NxLldGroupsComponent,
+    NxLldSubGroupsComponent,
+    NxLldLdFilterComponent,
+    MatTabsModule
+  ]
 })
 export class NxLldModule {}

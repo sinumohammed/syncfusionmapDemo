@@ -1,0 +1,144 @@
+// Compact on purpose: the whole bar stays ~70px (two 28px rows) — at most
+// a fifth of the screen, the rest left for the trend below it.
+:host {
+  display: block;
+}
+.nx-lld-ld-filter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 8px;
+  border-top: 2px solid #e5e7eb;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 13px;
+  color: #4b5563;
+}
+.nx-lld-ld-filter-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.nx-lld-ld-filter-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 28px;
+}
+.nx-lld-ld-filter-label {
+  white-space: nowrap;
+}
+.nx-lld-ld-filter-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+}
+.nx-lld-ld-filter-input {
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border: 1px solid #d1d5db;
+  border-radius: 2px;
+  font: inherit;
+  color: #111827;
+  background: #fff;
+
+  &:disabled {
+    color: #9ca3af;
+    background: #f9fafb;
+  }
+}
+.nx-lld-ld-filter-date {
+  width: 150px;
+}
+.nx-lld-ld-filter-number {
+  width: 72px;
+}
+.nx-lld-ld-filter-btn {
+  height: 24px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: #3b82f6;
+  cursor: pointer;
+
+  &:disabled {
+    background: #93c5fd;
+    cursor: default;
+  }
+}
+.nx-lld-ld-filter-text {
+  margin-left: 6px;
+  white-space: nowrap;
+  color: #111827;
+}
+.nx-lld-ld-filter-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #d1d5db;
+  border-radius: 3px;
+  background: #fff;
+  cursor: pointer;
+
+  svg {
+    width: 20px;
+    height: 20px;
+    fill: #2563eb;
+  }
+  &:disabled {
+    cursor: default;
+    svg {
+      fill: #9ca3af;
+    }
+  }
+}
+// Two columns of three lines, so it's no taller than the inputs.
+.nx-lld-ld-filter-summary {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  column-gap: 20px;
+  margin: 0 0 0 auto;
+  font-size: 12px;
+  line-height: 18px;
+  color: #111827;
+
+  div {
+    display: flex;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  dt,
+  dd {
+    margin: 0;
+  }
+  dd {
+    font-weight: 600;
+    margin-right: 6px;
+  }
+}
+.nx-lld-ld-filter-error {
+  margin-left: auto;
+  color: #dc2626;
+  font-size: 12px;
+}
+.nx-lld-ld-filter-refresh {
+  flex: none;
+}
+.nx-lld-ld-filter-loader {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+}

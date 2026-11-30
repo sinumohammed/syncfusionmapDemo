@@ -1,0 +1,19 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  overflow: auto;
+}
+.lld-viewer-tabs {
+  padding: 0 16px;
+}
+.lld-viewer-placeholder {
+  margin: 12px 0;
+  padding: 8px;
+  font-size: 12px;
+  color: #6b7280;
+  background: #f9fafb;
+  border: 1px dashed #d1d5db;
+  white-space: pre-wrap;
+}

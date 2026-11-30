@@ -314,3 +314,95 @@ export interface LldGroupWithSubGroups extends LldGroup {
   // The split Sub-groups tab's sub-groups (see LldSeriesSubGroup).
   seriesSubGroups: LldSeriesSubGroup[];
 }
+
+// ---------------------------------------------------------- LLD viewer
+// Which LD the filter control shows — its date picker (a day or a month)
+// and the PeriodType sent to the API.
+// TODO(host): swap for the host's own enum and numbers.
+export enum LldPeriodType {
+  Daily = 1,
+  Monthly = 2
+}
+
+// What the LD data call is posted.
+// TODO(host): the real API's name and fields are guesses (see
+// LLD_LD_DATA_URL).
+export interface LldLdDataRequest {
+  LDID: number;
+  Unit: string;
+  PeriodType: LldPeriodType;
+  // "yyyy-MM-dd" (Monthly: the 1st), or null for the latest — the server
+  // answers with its Refresh Date.
+  Date: string | null;
+  // Manual values, or null for the stored ones.
+  BSW: number | null;
+  TGOR: number | null;
+  IsManualRF: boolean;
+  RF: number | null;
+  // true -> recalculate instead of the server's cached result.
+  RefreshCache: boolean;
+}
+
+// The LD data call's Value.
+export interface LldLdDataResponse {
+  RefreshDate: string | null;
+  BSW: number | null;
+  TGOR: number | null;
+  RF: number | null;
+  MinimumBarName: string | null;
+  MinimumBar: number | null;
+  ScheduledDeferment: number | null;
+  UnScheduledDeferment: number | null;
+  UnExplained: number | null;
+  TotalProduction: number | null;
+  ActualBSW: number | null;
+  ActualTGOR: number | null;
+}
+
+export interface LldLdData {
+  refreshDate: string | null;
+  bsw: number | null;
+  tgor: number | null;
+  rf: number | null;
+  minimumBarName: string;
+  minimumBar: number | null;
+  scheduledDeferment: number | null;
+  unscheduledDeferment: number | null;
+  unexplained: number | null;
+  totalProduction: number | null;
+  actualBsw: number | null;
+  actualTgor: number | null;
+}
+
+export function toLdData(row: LldLdDataResponse | null | undefined): LldLdData {
+  return {
+    refreshDate: row?.RefreshDate ?? null,
+    bsw: row?.BSW ?? null,
+    tgor: row?.TGOR ?? null,
+    rf: row?.RF ?? null,
+    minimumBarName: row?.MinimumBarName ?? "",
+    minimumBar: row?.MinimumBar ?? null,
+    scheduledDeferment: row?.ScheduledDeferment ?? null,
+    unscheduledDeferment: row?.UnScheduledDeferment ?? null,
+    unexplained: row?.UnExplained ?? null,
+    totalProduction: row?.TotalProduction ?? null,
+    actualBsw: row?.ActualBSW ?? null,
+    actualTgor: row?.ActualTGOR ?? null
+  };
+}
+
+// What the filter control emits after every call (load, date, Apply, Reset, refresh) — the whole
+// selection plus the data it got back, for the screens below it (e.g. a
+// trend) to take as input, like nx-circular-chart's sublayersSelected.
+export interface LldLdSelection {
+  periodType: LldPeriodType;
+  viewId: number;
+  unit: string;
+  // "yyyy-MM-dd" — the picked date, or the Refresh Date when none was picked.
+  date: string | null;
+  bsw: number | null;
+  tgor: number | null;
+  manualRf: boolean;
+  rf: number | null;
+  data: LldLdData;
+}

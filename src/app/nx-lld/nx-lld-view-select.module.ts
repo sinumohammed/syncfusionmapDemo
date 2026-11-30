@@ -12,6 +12,7 @@ import { NxLldViewSelectComponent } from "./nx-lld-view-select.component";
 // header module) to import:
 //   <app-nx-lld-view-select [hierarchyTags]="tags" [config]="{ showToolbar: true }"
 //     (viewChange)="view = $event">
+// or (selectionChange)="pick = $event" for the view + unit type in one event.
 // showToolbar true -> Edit / Delete icons beside it; false -> dropdown only.
 // NxLldModule brings the service (shared with the Groups / Sub-groups tabs)
 // and the View / confirm popups that Edit and Delete open.

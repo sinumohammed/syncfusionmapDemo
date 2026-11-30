@@ -22,6 +22,14 @@ export interface LldViewSelectConfig {
   showUnitTypes?: boolean;
 }
 
+// The dropdowns' whole pick in one: the view (its list row) and the unit
+// type (lower case, "oil"; null without config.showUnitTypes or when the
+// view has none).
+export interface LldViewUnitSelection {
+  view: LldView | null;
+  unit: string | null;
+}
+
 // A views reload: which view to select once the list arrives — by id, or
 // by name when the save didn't report one.
 interface LldViewsRequest {
@@ -66,6 +74,10 @@ export class NxLldViewSelectComponent implements DoCheck, OnDestroy {
   // viewChange whenever it changes — a new view keeps the same unit when
   // it has it, else picks its first.
   @Output() readonly unitChange = new EventEmitter<string | null>();
+  // viewChange and unitChange in one: emitted once per pick (view or unit
+  // type), after both have settled — a new view that also switches the
+  // unit is still one event.
+  @Output() readonly selectionChange = new EventEmitter<LldViewUnitSelection>();
 
   views: LldView[] = [];
   selectedViewId: number | null = null;
@@ -95,6 +107,7 @@ export class NxLldViewSelectComponent implements DoCheck, OnDestroy {
   private loadedHierarchyKey: string | null = null;
   private emittedView: LldView | null = null;
   private emittedUnit: string | null = null;
+  private emittedSelection: LldViewUnitSelection | null = null;
 
   constructor(
     private lldService: NxLldService,
@@ -153,6 +166,7 @@ export class NxLldViewSelectComponent implements DoCheck, OnDestroy {
 
   onUnitChange(): void {
     this.emitUnit();
+    this.emitSelection();
   }
 
   get canEdit(): boolean {
@@ -271,6 +285,17 @@ export class NxLldViewSelectComponent implements DoCheck, OnDestroy {
       this.emittedView = view;
       this.viewChange.emit(view);
       this.setUnitTypes(view);
+      this.emitSelection();
+    }
+  }
+
+  private emitSelection(): void {
+    const last = this.emittedSelection;
+    if (!last || last.view !== this.emittedView || last.unit !== this.emittedUnit) {
+      this.emittedSelection = { view: this.emittedView, unit: this.emittedUnit };
+      // TEMP: to check the combined pick while testing — remove afterwards.
+      console.log("[LLD] View select emitted", this.emittedSelection);
+      this.selectionChange.emit(this.emittedSelection);
     }
   }
 

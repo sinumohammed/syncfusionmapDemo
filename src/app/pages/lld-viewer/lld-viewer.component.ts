@@ -1,7 +1,7 @@
 import { Component } from "@angular/core";
 import { dcTag } from "../../nx-lld/model/dc-tag.model";
-import { LldLdSelection, LldPeriodType, LldView } from "../../nx-lld/model/nx-lld.model";
-import { LldViewSelectConfig } from "../../nx-lld/nx-lld-view-select.component";
+import { LldLdSelection, LldPeriodType } from "../../nx-lld/model/nx-lld.model";
+import { LldViewSelectConfig, LldViewUnitSelection } from "../../nx-lld/nx-lld-view-select.component";
 
 // "/lld-viewer" page — shows a view configured on /lld-split, read-only:
 // the same header (View + Unit Type, no New / Edit / Delete), then Daily /
@@ -28,19 +28,11 @@ export class LldViewerComponent {
   dailySelection: LldLdSelection | null = null;
   monthlySelection: LldLdSelection | null = null;
 
-  // A new view or unit: the old submits no longer apply — cleared until the
-  // filter's load for the new pick emits.
-  onViewChange(view: LldView | null): void {
+  // The header's view + unit, in one event. A new pick: the old submits no
+  // longer apply — cleared until the filter's load for it emits.
+  onSelectionChange({ view, unit }: LldViewUnitSelection): void {
     this.viewSelection = view?.id != null ? JSON.stringify({ LDID: [view.id] }) : null;
-    this.clearSelections();
-  }
-
-  onUnitChange(unit: string | null): void {
     this.selectedUnit = unit;
-    this.clearSelections();
-  }
-
-  private clearSelections(): void {
     this.dailySelection = null;
     this.monthlySelection = null;
   }

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from "@angular/core";
 import { dcTag } from "../../nx-lld/model/dc-tag.model";
 import { LldView } from "../../nx-lld/model/nx-lld.model";
-import { LldViewSelectConfig } from "../../nx-lld/nx-lld-view-select.component";
+import { LldViewSelectConfig, LldViewUnitSelection } from "../../nx-lld/nx-lld-view-select.component";
 
 // Stands in for the host app's own header (its own module, LldHeaderModule,
 // importing NxLldViewSelectModule): a title on the left, the LLD View
@@ -19,6 +19,7 @@ import { LldViewSelectConfig } from "../../nx-lld/nx-lld-view-select.component";
         [config]="viewSelectConfig"
         (viewChange)="viewChange.emit($event)"
         (unitChange)="unitChange.emit($event)"
+        (selectionChange)="selectionChange.emit($event)"
       ></app-nx-lld-view-select>
     </header>
   `,
@@ -48,4 +49,5 @@ export class LldHeaderComponent {
   @Input() viewSelectConfig: LldViewSelectConfig = { showToolbar: true };
   @Output() readonly viewChange = new EventEmitter<LldView | null>();
   @Output() readonly unitChange = new EventEmitter<string | null>();
+  @Output() readonly selectionChange = new EventEmitter<LldViewUnitSelection>();
 }

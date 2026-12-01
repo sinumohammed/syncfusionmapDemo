@@ -30,6 +30,13 @@
           <span class="nx-lld-field-value" *ngIf="!v.stationNames.length">—</span>
         </span>
       </div>
+      <div class="nx-lld-field">
+        <span class="nx-lld-field-label">Units ({{ v.units?.length ?? 0 }})</span>
+        <span class="nx-lld-chips">
+          <span class="nx-lld-chip" *ngFor="let unit of v.units ?? []">{{ unit | uppercase }}</span>
+          <span class="nx-lld-field-value" *ngIf="!v.units?.length">—</span>
+        </span>
+      </div>
       <div class="nx-lld-field nx-lld-field--full">
         <span class="nx-lld-field-label">Description</span>
         <span class="nx-lld-field-value nx-lld-description">{{ v.description || "—" }}</span>

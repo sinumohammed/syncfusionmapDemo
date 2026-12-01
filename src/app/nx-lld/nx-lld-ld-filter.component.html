@@ -2,51 +2,83 @@
   <div class="nx-lld-ld-filter-inputs">
     <!-- Row 1: the date and the Refresh Date it falls back to. -->
     <div class="nx-lld-ld-filter-row">
-      <label class="nx-lld-ld-filter-label">{{ periodType === PeriodType.Monthly ? "Month" : "Date" }}:</label>
-      <input
-        class="nx-lld-ld-filter-input nx-lld-ld-filter-date"
-        [type]="periodType === PeriodType.Monthly ? 'month' : 'date'"
-        [value]="date ?? ''"
-        (change)="onDateChange($any($event.target).value)"
-        [disabled]="!canFetch"
-      />
-      <button type="button" class="nx-lld-ld-filter-icon" matTooltip="Back to the Refresh Date" aria-label="Clear date" (click)="clearDate()" [disabled]="!canFetch || loading">
-        <svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z" /></svg>
-      </button>
-      <span class="nx-lld-ld-filter-text" *ngIf="refreshDateLabel">Refresh Date: {{ refreshDateLabel }}</span>
+      <label class="nx-lld-ld-filter-label" [for]="'ld-date-' + periodType">{{ periodType === PeriodType.Monthly ? "Month" : "Date" }}</label>
+      <div class="nx-lld-ld-filter-group">
+        <input
+          [id]="'ld-date-' + periodType"
+          class="nx-lld-ld-filter-input nx-lld-ld-filter-date"
+          [type]="periodType === PeriodType.Monthly ? 'month' : 'date'"
+          [value]="date ?? ''"
+          (change)="onDateChange($any($event.target).value)"
+          [disabled]="!canFetch"
+        />
+        <button type="button" class="nx-lld-ld-filter-icon" matTooltip="Back to the Refresh Date" aria-label="Clear date" (click)="clearDate()" [disabled]="!canFetch || loading">
+          <svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z" /></svg>
+        </button>
+      </div>
+      <span class="nx-lld-ld-filter-meta" *ngIf="refreshDateLabel">
+        Refresh Date <strong>{{ refreshDateLabel }}</strong>
+      </span>
+      <span class="nx-lld-ld-filter-meta" *ngIf="data">
+        Applied <strong>BSW {{ data.bsw ?? "-" }} %</strong> · <strong>TGOR {{ data.tgor ?? "-" }}</strong>
+      </span>
     </div>
 
-    <!-- Row 2: the editable values. -->
+    <!-- Row 2: the editable values and the actions. -->
     <div class="nx-lld-ld-filter-row">
-      <label class="nx-lld-ld-filter-label" for="ld-bsw-{{ periodType }}">Manual BSW (%):</label>
-      <input id="ld-bsw-{{ periodType }}" class="nx-lld-ld-filter-input nx-lld-ld-filter-number" type="number" min="0" max="100" [(ngModel)]="bsw" [disabled]="!canFetch" />
-      <label class="nx-lld-ld-filter-label" for="ld-tgor-{{ periodType }}">Manual TGOR (Sm3/m3):</label>
-      <input id="ld-tgor-{{ periodType }}" class="nx-lld-ld-filter-input nx-lld-ld-filter-number" type="number" min="0" [(ngModel)]="tgor" [disabled]="!canFetch" />
-      <button type="button" class="nx-lld-ld-filter-btn" (click)="apply()" [disabled]="!canApply">Apply</button>
-      <button type="button" class="nx-lld-ld-filter-btn" (click)="reset()" [disabled]="!canFetch || loading">Reset</button>
+      <label class="nx-lld-ld-filter-label" [for]="'ld-bsw-' + periodType">BSW (%)</label>
+      <input [id]="'ld-bsw-' + periodType" class="nx-lld-ld-filter-input nx-lld-ld-filter-number" type="number" min="0" max="100" [(ngModel)]="bsw" [disabled]="!canFetch" />
+
+      <label class="nx-lld-ld-filter-label" [for]="'ld-tgor-' + periodType">TGOR (Sm3/m3)</label>
+      <input [id]="'ld-tgor-' + periodType" class="nx-lld-ld-filter-input nx-lld-ld-filter-number" type="number" min="0" [(ngModel)]="tgor" [disabled]="!canFetch" />
+
       <label class="nx-lld-ld-filter-label nx-lld-ld-filter-check">
-        Manual RF:
         <input type="checkbox" [(ngModel)]="manualRf" (ngModelChange)="onManualRfChange()" [disabled]="!canFetch" />
+        Manual RF
       </label>
       <input class="nx-lld-ld-filter-input nx-lld-ld-filter-number" type="number" aria-label="RF" [(ngModel)]="rf" [disabled]="!manualRf" />
-      <span class="nx-lld-ld-filter-text" *ngIf="data">BSW = {{ data.bsw ?? "-" }} % TGOR = {{ data.tgor ?? "-" }}</span>
+
+      <div class="nx-lld-ld-filter-actions">
+        <button type="button" class="nx-lld-ld-filter-btn nx-lld-ld-filter-btn--primary" (click)="apply()" [disabled]="!canApply">Apply</button>
+        <button type="button" class="nx-lld-ld-filter-btn" (click)="reset()" [disabled]="!canFetch || loading">Reset</button>
+      </div>
     </div>
   </div>
 
   <!-- The numbers for the pick. -->
-  <dl class="nx-lld-ld-filter-summary" *ngIf="data">
-    <div><dt>Minimum Bar {{ data.minimumBarName }}:</dt><dd>{{ data.minimumBar ?? "-" }}</dd></div>
-    <div><dt>Scheduled Deferment:</dt><dd>{{ data.scheduledDeferment ?? "-" }}</dd></div>
-    <div><dt>UnScheduled Deferment:</dt><dd>{{ data.unscheduledDeferment ?? "-" }}</dd></div>
-    <div><dt>UnExplained:</dt><dd>{{ data.unexplained ?? "-" }}</dd></div>
-    <div><dt>Total Production:</dt><dd>{{ data.totalProduction ?? "-" }}</dd></div>
-    <div><dt>BSW (%):</dt><dd>{{ data.actualBsw ?? "-" }}</dd><dt>TGOR:</dt><dd>{{ data.actualTgor ?? "-" }}</dd></div>
-  </dl>
-  <span class="nx-lld-ld-filter-error" *ngIf="error">{{ error }}</span>
+  <div class="nx-lld-ld-filter-side">
+    <dl class="nx-lld-ld-filter-summary" *ngIf="data">
+      <div class="nx-lld-ld-filter-stat">
+        <dt>Minimum Bar {{ data.minimumBarName }}</dt>
+        <dd>{{ data.minimumBar ?? "-" }}</dd>
+      </div>
+      <div class="nx-lld-ld-filter-stat">
+        <dt>Scheduled Deferment</dt>
+        <dd>{{ data.scheduledDeferment ?? "-" }}</dd>
+      </div>
+      <div class="nx-lld-ld-filter-stat">
+        <dt>UnScheduled Deferment</dt>
+        <dd>{{ data.unscheduledDeferment ?? "-" }}</dd>
+      </div>
+      <div class="nx-lld-ld-filter-stat">
+        <dt>UnExplained</dt>
+        <dd>{{ data.unexplained ?? "-" }}</dd>
+      </div>
+      <div class="nx-lld-ld-filter-stat">
+        <dt>Total Production</dt>
+        <dd>{{ data.totalProduction ?? "-" }}</dd>
+      </div>
+      <div class="nx-lld-ld-filter-stat">
+        <dt>BSW (%) / TGOR</dt>
+        <dd>{{ data.actualBsw ?? "-" }} / {{ data.actualTgor ?? "-" }}</dd>
+      </div>
+    </dl>
+    <span class="nx-lld-ld-filter-error" *ngIf="error">{{ error }}</span>
 
-  <button type="button" class="nx-lld-ld-filter-icon nx-lld-ld-filter-refresh" matTooltip="Recalculate" aria-label="Recalculate" (click)="refreshCache()" [disabled]="!canFetch || loading">
-    <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" /></svg>
-  </button>
+    <button type="button" class="nx-lld-ld-filter-icon" matTooltip="Recalculate" aria-label="Recalculate" (click)="refreshCache()" [disabled]="!canFetch || loading">
+      <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" /></svg>
+    </button>
+  </div>
 
   <mat-progress-bar class="nx-lld-ld-filter-loader" mode="indeterminate" *ngIf="loading"></mat-progress-bar>
 </div>

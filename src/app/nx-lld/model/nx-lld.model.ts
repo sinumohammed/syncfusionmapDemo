@@ -318,10 +318,16 @@ export interface LldGroupWithSubGroups extends LldGroup {
 // ---------------------------------------------------------- LLD viewer
 // Which LD the filter control shows — its date picker (a day or a month)
 // and the PeriodType sent to the API.
-// TODO(host): swap for the host's own enum and numbers.
 export enum LldPeriodType {
   Daily = 1,
   Monthly = 2
+}
+
+// The filter control's own configuration — each tab's control is set up
+// with its own (the host's widget config for that tab).
+export interface LldLdFilterConfig {
+  // Daily (1) or Monthly (2), as the host's tab config saves it.
+  PeriodType: LldPeriodType;
 }
 
 // What the LD data call is posted.

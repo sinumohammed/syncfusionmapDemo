@@ -14,7 +14,7 @@
       <app-nx-lld-ld-filter
         [viewSelection]="viewSelection"
         [unit]="selectedUnit"
-        [periodType]="PeriodType.Daily"
+        [config]="dailyConfig"
         [selection]="dailySelection"
         (submitted)="dailySelection = $event"
       ></app-nx-lld-ld-filter>
@@ -27,7 +27,7 @@
       <app-nx-lld-ld-filter
         [viewSelection]="viewSelection"
         [unit]="selectedUnit"
-        [periodType]="PeriodType.Monthly"
+        [config]="monthlyConfig"
         [selection]="monthlySelection"
         (submitted)="monthlySelection = $event"
       ></app-nx-lld-ld-filter>

@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, EventEmitter, Input, NgZone, OnChanges, OnDestroy, Output, SimpleChanges } from "@angular/core";
 import { Observable, of, Subject, Subscription } from "rxjs";
 import { catchError, finalize, map, switchMap } from "rxjs/operators";
-import { LldLdData, LldLdDataRequest, LldLdSelection, LldPeriodType } from "./model/nx-lld.model";
+import { LldLdData, LldLdDataRequest, LldLdFilterConfig, LldLdSelection, LldPeriodType } from "./model/nx-lld.model";
 import { apiErrorMessage, NxLldService } from "./services/nx-lld.service";
 
 // The editable values sent with a fetch — null for the stored ones.
@@ -15,7 +15,7 @@ interface LldLdValues {
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // The LLD viewer's filter bar, shared by the Daily LD and Monthly LD tabs
-// (periodType). For the view and unit picked in the header it fetches the
+// (its config.PeriodType). For the view and unit picked in the header it fetches the
 // LD data (NxLldService.getLdData) and shows it: BSW / TGOR / RF in
 // editable boxes, Minimum Bar, deferments etc. on the right.
 //   - view / unit / date change, Apply, Reset -> the call, RefreshCache false
@@ -36,7 +36,8 @@ export class NxLldLdFilterComponent implements OnChanges, OnDestroy {
   @Input() viewSelection: string | null = null;
   // The header's Unit Type ("oil").
   @Input() unit: string | null = null;
-  @Input() periodType: LldPeriodType = LldPeriodType.Daily;
+  // Its own configuration: Daily or Monthly comes from here, not the parent.
+  @Input() config: LldLdFilterConfig | null = null;
   // TODO(host): the logged-in user's API token.
   @Input() token = "";
   // The last submitted selection (the parent's copy) — a tab rebuilt on
@@ -45,6 +46,12 @@ export class NxLldLdFilterComponent implements OnChanges, OnDestroy {
   @Output() readonly submitted = new EventEmitter<LldLdSelection>();
 
   readonly PeriodType = LldPeriodType;
+
+  // config.PeriodType, Daily when it's missing. Number() in case the host's
+  // config carries it as a string ("2").
+  get periodType(): LldPeriodType {
+    return periodTypeOf(this.config);
+  }
 
   // The picker's value: "yyyy-MM-dd" (Daily) or "yyyy-MM" (Monthly); null
   // until picked or filled from the Refresh Date.
@@ -94,9 +101,10 @@ export class NxLldLdFilterComponent implements OnChanges, OnDestroy {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes.viewSelection || changes.unit || changes.periodType) {
-      if (changes.periodType && !changes.periodType.firstChange) {
-        this.date = this.datePicked ? toPickerDate(toApiDate(this.date, changes.periodType.previousValue), this.periodType) : null;
+    if (changes.viewSelection || changes.unit || changes.config) {
+      const previousType = changes.config ? periodTypeOf(changes.config.previousValue) : this.periodType;
+      if (changes.config && !changes.config.firstChange && previousType !== this.periodType) {
+        this.date = this.datePicked ? toPickerDate(toApiDate(this.date, previousType), this.periodType) : null;
       }
       this.viewId = parseViewId(this.viewSelection);
       const restored = Object.values(changes).some(c => c.firstChange) ? this.restore() : null;
@@ -235,6 +243,10 @@ export class NxLldLdFilterComponent implements OnChanges, OnDestroy {
       this.cdr.markForCheck();
     });
   }
+}
+
+function periodTypeOf(config: LldLdFilterConfig | null | undefined): LldPeriodType {
+  return Number(config?.PeriodType) === LldPeriodType.Monthly ? LldPeriodType.Monthly : LldPeriodType.Daily;
 }
 
 function parseViewId(viewSelection: string | null): number | null {

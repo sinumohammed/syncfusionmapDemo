@@ -1,6 +1,6 @@
 import { Component } from "@angular/core";
 import { dcTag } from "../../nx-lld/model/dc-tag.model";
-import { LldLdSelection, LldPeriodType, parseViewUnitSelection } from "../../nx-lld/model/nx-lld.model";
+import { LldLdFilterConfig, LldLdSelection, LldPeriodType, parseViewUnitSelection } from "../../nx-lld/model/nx-lld.model";
 import { LldViewSelectConfig } from "../../nx-lld/nx-lld-view-select.component";
 
 // "/lld-viewer" page — shows a view configured on /lld-split, read-only:
@@ -14,7 +14,10 @@ import { LldViewSelectConfig } from "../../nx-lld/nx-lld-view-select.component";
   styleUrls: ["./lld-viewer.component.scss"]
 })
 export class LldViewerComponent {
-  readonly PeriodType = LldPeriodType;
+  // TODO(host): each tab's own widget config — the period type is set there
+  // when the tab is configured.
+  dailyConfig: LldLdFilterConfig = { PeriodType: LldPeriodType.Daily };
+  monthlyConfig: LldLdFilterConfig = { PeriodType: LldPeriodType.Monthly };
 
   // Read-only: no toolbar. `unit` only labels the Unit Type options.
   viewSelectConfig: LldViewSelectConfig = { showToolbar: false, unit: "OIL,WATER,GROSS,GAS,STEAM,POLYMER", showUnitTypes: true };

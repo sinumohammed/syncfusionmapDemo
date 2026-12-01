@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from "@angular/core";
 import { dcTag } from "../../nx-lld/model/dc-tag.model";
-import { LldView } from "../../nx-lld/model/nx-lld.model";
-import { LldViewSelectConfig, LldViewUnitSelection } from "../../nx-lld/nx-lld-view-select.component";
+import { LldViewSelectConfig } from "../../nx-lld/nx-lld-view-select.component";
 
 // Stands in for the host app's own header (its own module, LldHeaderModule,
 // importing NxLldViewSelectModule): a title on the left, the LLD View
 // dropdown on the right. Passes the dropdown's inputs in and its picked
-// view out. OnPush like a typical host header, so the demo shows the
+// view + unit out (one selectionChange). OnPush like a typical host header, so the demo shows the
 // dropdown still filling in on its own (see NxLldViewSelectComponent.refresh()).
 @Component({
   selector: "app-lld-header",
@@ -17,8 +16,6 @@ import { LldViewSelectConfig, LldViewUnitSelection } from "../../nx-lld/nx-lld-v
       <app-nx-lld-view-select
         [hierarchyTags]="hierarchyTags"
         [config]="viewSelectConfig"
-        (viewChange)="viewChange.emit($event)"
-        (unitChange)="unitChange.emit($event)"
         (selectionChange)="selectionChange.emit($event)"
       ></app-nx-lld-view-select>
     </header>
@@ -47,7 +44,5 @@ export class LldHeaderComponent {
   @Input() title = "";
   @Input() hierarchyTags: dcTag[] | null = null;
   @Input() viewSelectConfig: LldViewSelectConfig = { showToolbar: true };
-  @Output() readonly viewChange = new EventEmitter<LldView | null>();
-  @Output() readonly unitChange = new EventEmitter<string | null>();
-  @Output() readonly selectionChange = new EventEmitter<LldViewUnitSelection>();
+  @Output() readonly selectionChange = new EventEmitter<string>();
 }

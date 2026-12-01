@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, DoCheck, EventEmitter, Input, NgZone, OnD
 import { MatDialog } from "@angular/material/dialog";
 import { asapScheduler, forkJoin, Observable, of, Subject, Subscription } from "rxjs";
 import { catchError, finalize, map, observeOn, switchMap } from "rxjs/operators";
-import { LldUnitOption, LldView, parseUnitOptions } from "./model/nx-lld.model";
+import { LldUnitOption, LldView, parseUnitOptions, toViewUnitSelection } from "./model/nx-lld.model";
 import { dcTag } from "./model/dc-tag.model";
 import { apiErrorMessage, hierarchyKey, NxLldService, withSubsurfaceId } from "./services/nx-lld.service";
 import { LldViewDialogData, NxLldViewDialogComponent } from "./nx-lld-view-dialog.component";
@@ -18,14 +18,13 @@ export interface LldViewSelectConfig {
   // Absent / empty -> no Unit field.
   unit?: string;
   // true -> a Unit Type dropdown before the View dropdown, listing the
-  // picked view's units (its Unit); the pick is emitted as unitChange.
+  // picked view's units (its Unit); the pick goes out in selectionChange.
   showUnitTypes?: boolean;
 }
 
-// The dropdowns' whole pick in one: the view (its list row) and the unit
-// type (lower case, "oil"; null without config.showUnitTypes or when the
-// view has none).
-export interface LldViewUnitSelection {
+// What selectionChange last went out for (the view's row, to tell a reload
+// after an edit from no change).
+interface LldEmittedSelection {
   view: LldView | null;
   unit: string | null;
 }
@@ -38,8 +37,8 @@ interface LldViewsRequest {
 }
 
 // The View dropdown on its own, for the host's header. Only lists the
-// hierarchy's views (GetLDViews) and says which one is picked
-// (viewChange) — the Groups / Sub-groups tabs take that view as input.
+// hierarchy's views (GetLDViews) and says which view + unit type is picked
+// (selectionChange) — the tabs take that pick as input.
 // New opens the View popup empty; Edit fetches the view's details
 // (GetLDViewDetails) first; Delete asks first. All three only when
 // config.showToolbar is on AND the user has permission (hasPermission).
@@ -67,17 +66,12 @@ export class NxLldViewSelectComponent implements DoCheck, OnDestroy {
     return this.permitted;
   }
   private permitted = false;
-  // The picked view (its list row), or null when there's none.
-  @Output() readonly viewChange = new EventEmitter<LldView | null>();
-  // The picked unit type, lower case as saved ("oil"), or null when the
-  // view has none. Only with config.showUnitTypes. Emitted after
-  // viewChange whenever it changes — a new view keeps the same unit when
-  // it has it, else picks its first.
-  @Output() readonly unitChange = new EventEmitter<string | null>();
-  // viewChange and unitChange in one: emitted once per pick (view or unit
-  // type), after both have settled — a new view that also switches the
-  // unit is still one event.
-  @Output() readonly selectionChange = new EventEmitter<LldViewUnitSelection>();
+  // The ONLY output: the view's id and unit type as one plain string,
+  // "21:oil" (see toViewUnitSelection()), once per change of either — a
+  // new view that also switches the unit (it keeps the unit when the view
+  // has it, else takes its first) is still one event. Also
+  // re-emitted when the picked view's row is reloaded after an edit.
+  @Output() readonly selectionChange = new EventEmitter<string>();
 
   views: LldView[] = [];
   selectedViewId: number | null = null;
@@ -99,15 +93,13 @@ export class NxLldViewSelectComponent implements DoCheck, OnDestroy {
 
   // switchMap drops a still-running fetch when the hierarchy changes or a
   // save/delete reloads. observeOn(asap): a cached list replays
-  // synchronously, and ngDoCheck must not emit viewChange mid change
+  // synchronously, and ngDoCheck must not emit selectionChange mid change
   // detection.
   private readonly viewsRequest$ = new Subject<LldViewsRequest>();
   private readonly viewsSub: Subscription;
   private readonly permissionSub: Subscription;
   private loadedHierarchyKey: string | null = null;
-  private emittedView: LldView | null = null;
-  private emittedUnit: string | null = null;
-  private emittedSelection: LldViewUnitSelection | null = null;
+  private emittedSelection: LldEmittedSelection | null = null;
 
   constructor(
     private lldService: NxLldService,
@@ -165,7 +157,6 @@ export class NxLldViewSelectComponent implements DoCheck, OnDestroy {
   }
 
   onUnitChange(): void {
-    this.emitUnit();
     this.emitSelection();
   }
 
@@ -277,25 +268,27 @@ export class NxLldViewSelectComponent implements DoCheck, OnDestroy {
     this.emitSelected();
   }
 
-  // Emits whenever the picked view's row is a new object — a different
-  // view, or the same one reloaded after an edit.
+  // A new view row (a different view, or the same one reloaded after an
+  // edit): its unit types first, then the one event with both. The first
+  // list always emits — "" when it's empty — so the host hears back.
   private emitSelected(): void {
     const view = this.selectedView;
-    if (view !== this.emittedView) {
-      this.emittedView = view;
-      this.viewChange.emit(view);
+    if (!this.emittedSelection || view !== this.emittedSelection.view) {
       this.setUnitTypes(view);
       this.emitSelection();
     }
   }
 
   private emitSelection(): void {
+    const view = this.selectedView;
+    const unit = this.config?.showUnitTypes ? this.selectedUnit : null;
     const last = this.emittedSelection;
-    if (!last || last.view !== this.emittedView || last.unit !== this.emittedUnit) {
-      this.emittedSelection = { view: this.emittedView, unit: this.emittedUnit };
+    if (!last || last.view !== view || last.unit !== unit) {
+      this.emittedSelection = { view, unit };
       // TEMP: to check the combined pick while testing — remove afterwards.
-      console.log("[LLD] View select emitted", this.emittedSelection);
-      this.selectionChange.emit(this.emittedSelection);
+      const value = toViewUnitSelection(view?.id, unit);
+      console.log("[LLD] View select emitted", JSON.stringify(value));
+      this.selectionChange.emit(value);
     }
   }
 
@@ -312,14 +305,6 @@ export class NxLldViewSelectComponent implements DoCheck, OnDestroy {
     }));
     const keep = this.unitTypeOptions.some(o => o.value === this.selectedUnit);
     this.selectedUnit = keep ? this.selectedUnit : this.unitTypeOptions[0]?.value ?? null;
-    this.emitUnit();
-  }
-
-  private emitUnit(): void {
-    if (this.selectedUnit !== this.emittedUnit) {
-      this.emittedUnit = this.selectedUnit;
-      this.unitChange.emit(this.selectedUnit);
-    }
   }
 
   private track<T>(request: Observable<T>): Observable<T> {

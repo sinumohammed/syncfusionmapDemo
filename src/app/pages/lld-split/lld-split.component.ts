@@ -1,6 +1,6 @@
 import { Component } from "@angular/core";
 import { dcTag } from "../../nx-lld/model/dc-tag.model";
-import { LldView } from "../../nx-lld/model/nx-lld.model";
+import { parseViewUnitSelection } from "../../nx-lld/model/nx-lld.model";
 import { LldViewSelectConfig } from "../../nx-lld/nx-lld-view-select.component";
 
 // "/lld-split" page — the LLD screen split into separate components, as the
@@ -29,12 +29,12 @@ export class LldSplitComponent {
   // they use it.
   selectedUnit: string | null = null;
 
-  onUnitChange(unit: string | null): void {
+  // The header's view + unit, in one event.
+  onSelectionChange(value: string): void {
+    // "21:oil" -> the view id and the unit.
+    const { viewId, unit } = parseViewUnitSelection(value);
+    this.viewSelection = viewId != null ? JSON.stringify({ LDID: [viewId] }) : null;
     this.selectedUnit = unit;
-  }
-
-  onViewChange(view: LldView | null): void {
-    this.viewSelection = view?.id != null ? JSON.stringify({ LDID: [view.id] }) : null;
   }
 
   // TODO(host): bind the host's own hierarchy selection instead. This is the

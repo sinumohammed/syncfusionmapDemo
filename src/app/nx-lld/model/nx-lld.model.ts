@@ -406,3 +406,22 @@ export interface LldLdSelection {
   rf: number | null;
   data: LldLdData;
 }
+
+// ------------------------------------------------- view + unit pick
+// The View dropdown's selectionChange: the picked view's id and unit type
+// as ONE plain string, "21:oil" — just "21" without a unit type
+// (config.showUnitTypes off, or the view has none), "" with no view. A
+// listener splits it at ":" (see parseViewUnitSelection()).
+export function toViewUnitSelection(viewId: number | null | undefined, unit: string | null | undefined): string {
+  if (viewId == null) {
+    return "";
+  }
+  return unit ? `${viewId}:${unit}` : `${viewId}`;
+}
+
+// "21:oil" -> { viewId: 21, unit: "oil" }; "21" -> { viewId: 21, unit: null }.
+export function parseViewUnitSelection(value: string | null | undefined): { viewId: number | null; unit: string | null } {
+  const [id, unit] = (value ?? "").split(":");
+  const viewId = id ? Number(id) : NaN;
+  return { viewId: isNaN(viewId) ? null : viewId, unit: unit || null };
+}

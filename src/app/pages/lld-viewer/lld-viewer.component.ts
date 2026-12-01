@@ -1,7 +1,7 @@
 import { Component } from "@angular/core";
 import { dcTag } from "../../nx-lld/model/dc-tag.model";
-import { LldLdSelection, LldPeriodType } from "../../nx-lld/model/nx-lld.model";
-import { LldViewSelectConfig, LldViewUnitSelection } from "../../nx-lld/nx-lld-view-select.component";
+import { LldLdSelection, LldPeriodType, parseViewUnitSelection } from "../../nx-lld/model/nx-lld.model";
+import { LldViewSelectConfig } from "../../nx-lld/nx-lld-view-select.component";
 
 // "/lld-viewer" page — shows a view configured on /lld-split, read-only:
 // the same header (View + Unit Type, no New / Edit / Delete), then Daily /
@@ -30,8 +30,10 @@ export class LldViewerComponent {
 
   // The header's view + unit, in one event. A new pick: the old submits no
   // longer apply — cleared until the filter's load for it emits.
-  onSelectionChange({ view, unit }: LldViewUnitSelection): void {
-    this.viewSelection = view?.id != null ? JSON.stringify({ LDID: [view.id] }) : null;
+  onSelectionChange(value: string): void {
+    // "21:oil" -> the view id and the unit.
+    const { viewId, unit } = parseViewUnitSelection(value);
+    this.viewSelection = viewId != null ? JSON.stringify({ LDID: [viewId] }) : null;
     this.selectedUnit = unit;
     this.dailySelection = null;
     this.monthlySelection = null;

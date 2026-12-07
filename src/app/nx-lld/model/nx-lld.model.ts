@@ -251,38 +251,113 @@ export interface LldEquipment {
 export interface LldSeriesSubGroup {
   id?: number | null;
   groupId: number;
+  // The group's type (its ElementTypeId — LldGroup.type), sent with it.
+  groupType: number | null;
   // GetEquipmentByGroupId's EquipmentId; the name is kept for the table.
   equipmentId: number | null;
   equipmentName: string;
-  // The value only — the unit is shown beside it, never typed.
+  // The picked service (a GetEquipmentDetails ServiceType: "GROSS", "GAS")
+  // and its capacity as shown when saved — for the table. The capacity
+  // itself is written by its own inline save (saveEquipmentAttribute()).
+  serviceType: string | null;
   capacity: number | null;
-  capacityUnit: string;
-  // Auto: the value is applied with the field's own Save button.
-  capacityAuto: boolean;
+  // Service Role: true = Primary, false = Standby, null = not picked.
+  isPrimary: boolean | null;
   // GetLDSeries' Id — picked (Manual) or the telemetry's (Auto).
   seriesId: number | null;
   seriesAuto: boolean;
 }
 
-// An equipment's Capacity and Series as the API reports them — what the
-// popup fills in when the equipment is picked (the user can still change
-// them). TODO(host): no API yet, the shape is a guess (see
-// NxLldService.getEquipmentDetails()).
-export interface LldEquipmentDetails {
+// One reading in a GetEquipmentDetails row (Capacity / Status /
+// ServiceRole) — only the fields used here.
+export interface LldAttributeValueResponse {
+  Value: number | boolean | string | null;
+  TimeStamp: string | null;
+  IsGood: boolean;
+}
+
+// A GetEquipmentDetails row: one attribute of the equipment.
+export interface LldEquipmentAttributeResponse {
+  ElementVersionId: number;
+  CapacityEquipmentMapId: number;
+  ServiceType: string | null;
+  ElementPath: string;
+  AttributePath: string;
+  HasHistorianData: boolean;
+  Capacity: LldAttributeValueResponse | null;
+  Status: LldAttributeValueResponse | null;
+  ServiceRole: LldAttributeValueResponse | null;
+}
+
+export interface LldEquipmentAttribute {
+  elementVersionId: number;
+  mapId: number;
+  serviceType: string | null;
+  elementPath: string;
+  attributePath: string;
   capacity: number | null;
-  capacityUnit: string;
-  capacityAuto: boolean;
-  // Where an Auto value is read from — shown under the field while Auto is on.
-  capacityElementPath: string;
-  capacityAttributePath: string;
-  // GetLDSeries' Id — Manual's pick, or the telemetry's series for Auto.
-  seriesId: number | null;
-  seriesAuto: boolean;
-  // Auto series: the telemetry status ("ON") and its PI tag.
-  telemetryStatus: string;
-  piTag: string;
-  seriesElementPath: string;
-  seriesAttributePath: string;
+  // Status true = running.
+  status: boolean | null;
+  // ServiceRole true = Primary, false = Standby.
+  isPrimary: boolean | null;
+  timeStamp: string | null;
+}
+
+// GetEquipmentDetails sorted by what each row is — by the row's own
+// attribute, NOT by which readings it carries (the service rows carry
+// Status and ServiceRole too):
+// - services: rows with a ServiceType (GROSS, GAS …) — the Service
+//   dropdown; each one's Capacity is written through its own paths.
+// - serviceRole: no ServiceType, AttributePath "|SERVICE_ROLE".
+// - status: no ServiceType, AttributePath "|Status" — read-only.
+export interface LldEquipmentDetails {
+  services: LldEquipmentAttribute[];
+  serviceRole: LldEquipmentAttribute | null;
+  status: LldEquipmentAttribute | null;
+}
+
+// An inline save: one attribute's value, written through its paths.
+// TODO(host): the request shape is a guess (see saveEquipmentAttribute()).
+export interface LldEquipmentAttributeSave {
+  ElementVersionId: number;
+  CapacityEquipmentMapId: number;
+  ElementPath: string;
+  AttributePath: string;
+  Value: number | boolean | null;
+}
+
+export function toEquipmentDetails(rows: LldEquipmentAttributeResponse[]): LldEquipmentDetails {
+  const attributes = (rows ?? []).map(toEquipmentAttribute);
+  const untyped = attributes.filter(a => !a.serviceType);
+  const byAttribute = (name: string) => untyped.find(a => a.attributePath.replace(/^\|/, "").toUpperCase() === name) ?? null;
+  return {
+    services: attributes.filter(a => !!a.serviceType),
+    serviceRole: byAttribute("SERVICE_ROLE"),
+    status: byAttribute("STATUS")
+  };
+}
+
+function toEquipmentAttribute(row: LldEquipmentAttributeResponse): LldEquipmentAttribute {
+  const capacity = row.Capacity?.Value;
+  return {
+    elementVersionId: row.ElementVersionId,
+    mapId: row.CapacityEquipmentMapId,
+    serviceType: row.ServiceType || null,
+    elementPath: row.ElementPath ?? "",
+    attributePath: row.AttributePath ?? "",
+    capacity: capacity == null || capacity === "" || isNaN(Number(capacity)) ? null : Number(capacity),
+    status: toBoolean(row.Status?.Value),
+    isPrimary: toBoolean(row.ServiceRole?.Value),
+    timeStamp: (row.Status ?? row.ServiceRole ?? row.Capacity)?.TimeStamp ?? null
+  };
+}
+
+// true / "true" / 1 -> true; false / "false" / 0 -> false; else null.
+function toBoolean(value: unknown): boolean | null {
+  if (value == null || value === "") {
+    return null;
+  }
+  return typeof value === "string" ? value.toLowerCase() === "true" : !!value;
 }
 
 // One sub-group = ONE type + ONE template for every equipment in it —

@@ -7,6 +7,8 @@ import {
   LldApiResult,
   LldApiStatus,
   LldEquipment,
+  LldEquipmentAttributeResponse,
+  LldEquipmentAttributeSave,
   LldEquipmentDetails,
   LldEquipmentResponse,
   LldGroup,
@@ -28,6 +30,7 @@ import {
   LldViewStatus,
   parseUnits,
   toGroupTypeOptions,
+  toEquipmentDetails,
   toLdData
 } from "../model/nx-lld.model";
 
@@ -55,9 +58,12 @@ export const LLD_SAVE_GROUP_URL = "LimitDiagram/SaveLDGroup";
 export const LLD_GROUP_TYPES_URL = "LimitDiagram/GetLDGroupTypes";
 // A group's equipment (see getEquipments()).
 export const LLD_EQUIPMENTS_URL = "LimitDiagram/GetEquipmentByGroupId";
-// TODO(host): an equipment's Capacity / Series — URL and response not known
-// yet; the mock makes them up (see getEquipmentDetails()).
-export const LLD_EQUIPMENT_DETAILS_URL = "LimitDiagram/GetEquipmentDetails";
+// An equipment's attributes — services + capacity, service role, status
+// (see getEquipmentDetails()).
+export const LLD_EQUIPMENT_DETAILS_URL = "api/LimitDiagram/GetEquipmentDetails";
+// TODO(host): the inline saves (a service's capacity, the service role) —
+// URL and request not known yet; the mock answers.
+export const LLD_SAVE_EQUIPMENT_ATTRIBUTE_URL = "api/LimitDiagram/SaveEquipmentAttribute";
 // A group type's series (see getSeries()).
 export const LLD_SERIES_URL = "LimitDiagram/GetLDSeries";
 // TODO(host): the split Sub-groups tab's save / delete — no API yet, the
@@ -93,6 +99,8 @@ const MOCK_GROUP_TYPES_URL = "assets/mock-api/lld-group-types.json";
 const MOCK_SERIES_URL = "assets/mock-api/lld-series.json";
 // The real GetEquipmentByGroupId response — the mock returns it for every group.
 const MOCK_EQUIPMENTS_URL = "assets/mock-api/lld-equipments.json";
+// A real GetEquipmentDetails response — every equipment answers with it.
+const MOCK_EQUIPMENT_DETAILS_URL = "assets/mock-api/lld-equipment-details.json";
 // A made-up LD data response; the mock adjusts it to the request.
 const MOCK_LD_DATA_URL = "assets/mock-api/lld-ld-data.json";
 // Who the mock "server" stamps as a view's creator / modifier (the real API
@@ -565,35 +573,59 @@ export class NxLldService {
   }
   private readonly equipmentsCache = new Map<number, Observable<LldEquipment[]>>();
 
-  // An equipment's Capacity and Series (Manual / Auto, the telemetry for
-  // Auto). Not cached — the values can change.
-  // TODO(host): the real call — the URL, its parameters and the response
-  // shape are guesses until the API is known.
-  getEquipmentDetails(groupId: number, equipmentId: number, token: string): Observable<LldEquipmentDetails> {
+  // An equipment's attributes: GetEquipmentDetails?EquipmentId=, the body
+  // empty. Not cached — the values change (and the inline saves change them).
+  getEquipmentDetails(equipmentId: number, token: string): Observable<LldEquipmentDetails> {
     if (USE_MOCK) {
-      // Made-up but stable per equipment.
-      const series = [-2, -3, -5];
-      const element = `\\\\PDO\\FHD\\Equipment\\${equipmentId}`;
-      return this.mock(() => ({
-        capacity: 100 + (equipmentId % 900),
-        capacityUnit: "m³/h",
-        capacityAuto: equipmentId % 2 === 0,
-        capacityElementPath: element,
-        capacityAttributePath: "|Design Capacity",
-        seriesId: series[equipmentId % series.length],
-        seriesAuto: equipmentId % 3 === 0,
-        telemetryStatus: "ON",
-        piTag: "YIB.AH.10ESD001.PV",
-        seriesElementPath: element,
-        seriesAttributePath: "|Running Status"
-      }));
+      return this.mockEquipmentRows(equipmentId).pipe(
+        delay(MOCK_LATENCY_MS),
+        map(rows => toEquipmentDetails(rows))
+      );
     }
-    return this.post<LldApiResult<LldEquipmentDetails>>(
-      `${LLD_EQUIPMENT_DETAILS_URL}?GroupId=${encodeURIComponent(groupId)}&EquipmentId=${encodeURIComponent(equipmentId)}`,
+    return this.post<LldApiResult<LldEquipmentAttributeResponse[]>>(
+      `${LLD_EQUIPMENT_DETAILS_URL}?EquipmentId=${encodeURIComponent(equipmentId)}`,
       null,
       token
-    ).pipe(map(result => unwrapResult(result)));
+    ).pipe(map(result => toEquipmentDetails(unwrapResult(result) ?? [])));
   }
+
+  // An inline save: one attribute's value (a service's capacity, the service
+  // role's IsPrimary) through its Element / Attribute path.
+  // TODO(host): the real call — URL and request are guesses.
+  saveEquipmentAttribute(equipmentId: number, request: LldEquipmentAttributeSave, token: string): Observable<unknown> {
+    // TEMP: to check the payload while testing — remove afterwards.
+    console.log("[LLD] SaveEquipmentAttribute payload", request);
+    if (USE_MOCK) {
+      return this.mockEquipmentRows(equipmentId).pipe(
+        delay(MOCK_LATENCY_MS),
+        map(rows => {
+          const row = rows.find(r => r.CapacityEquipmentMapId === request.CapacityEquipmentMapId);
+          const target = row && (row.ServiceType ? row.Capacity : row.ServiceRole);
+          if (target) {
+            target.Value = request.Value;
+          }
+          return true;
+        })
+      );
+    }
+    return this.post<LldApiResult<unknown>>(LLD_SAVE_EQUIPMENT_ATTRIBUTE_URL, request, token).pipe(map(result => assertOk(result)));
+  }
+
+  // The mock's copy per equipment, so a saved value is there on reopening.
+  private mockEquipmentRows(equipmentId: number): Observable<LldEquipmentAttributeResponse[]> {
+    const rows = this.mockEquipmentDetails.get(equipmentId);
+    if (rows) {
+      return of(rows);
+    }
+    return this.http.get<LldApiResult<LldEquipmentAttributeResponse[]>>(MOCK_EQUIPMENT_DETAILS_URL).pipe(
+      map(result => {
+        const copy: LldEquipmentAttributeResponse[] = JSON.parse(JSON.stringify(result.Value ?? []));
+        this.mockEquipmentDetails.set(equipmentId, copy);
+        return copy;
+      })
+    );
+  }
+  private readonly mockEquipmentDetails = new Map<number, LldEquipmentAttributeResponse[]>();
 
   // ------------------------------------------------------------ series
   // A group type's series: GetLDSeries with the type's Id (GetLDGroupTypes'

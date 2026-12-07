@@ -316,3 +316,53 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px 12px;
 }
+
+// Sub-group popup: Service Role / Capacity are saved on their own (inline).
+.nx-lld-dialog-inline-tag {
+  font-size: 11px;
+  color: #6b7280;
+}
+.nx-lld-dialog-inline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.nx-lld-dialog-role {
+  display: flex;
+  gap: 20px;
+}
+.nx-lld-dialog-apply--inline {
+  margin: 0;
+}
+.nx-lld-dialog-badge--off {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+// Status (read-only) with its series under it.
+.nx-lld-dialog-status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+.nx-lld-dialog-status-box {
+  padding: 8px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  background: #f3f4f6;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #111827;
+}
+.nx-lld-dialog-status-series {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  color: #374151;
+}
+// Under the Service Role radios (no field above to pull it up into).
+.nx-lld-dialog-paths--hint {
+  margin-top: 6px;
+}

@@ -909,10 +909,17 @@ export class NxMapDemoComponent implements OnChanges, AfterViewInit, OnDestroy {
       // onMapLoaded()'s own fetch as first suspected. this.nxAppConfig
       // (a few lines up, line ~495) already established this exact
       // guarded-access pattern elsewhere in this same method.
-      if (this.nxAppConfig?.loadMetricOnStart && this.hasLoadedMetricOnStart) {
+      //
+      // No fetch on a deselect, though: the default overlay is the SAME
+      // empty-metricId request the start load already made, so its answer
+      // (defaultOverlayRecords — usually empty) is re-applied as is. Only
+      // when that start fetch never finished (superseded by an early click)
+      // is it fetched again here.
+      const useDefault = !!this.nxAppConfig?.loadMetricOnStart && this.hasLoadedMetricOnStart;
+      if (useDefault && !this.defaultOverlayRecords) {
         this.loadDefaultMetricOverlay();
       } else {
-        this.applyMetricSelection(null, []);
+        this.applyMetricSelection(null, useDefault ? this.defaultOverlayRecords ?? [] : []);
       }
       return;
     }
@@ -977,6 +984,9 @@ export class NxMapDemoComponent implements OnChanges, AfterViewInit, OnDestroy {
   // applyCircularChartSelectionChange()'s own deselect/clear branch calls
   // it directly, every time a deselect happens, not just once ever.
   private hasLoadedMetricOnStart = false;
+  // The default overlay's records (loadDefaultMetricOverlay()'s answer),
+  // kept so a deselect re-applies them instead of fetching again.
+  private defaultOverlayRecords: MetricOverlayRecord[] | null = null;
 
   private loadMetricOnStartIfConfigured(): void {
     if (this.hasLoadedMetricOnStart || !this.nxAppConfig.loadMetricOnStart) {
@@ -1014,6 +1024,7 @@ export class NxMapDemoComponent implements OnChanges, AfterViewInit, OnDestroy {
           );
           return;
         }
+        this.defaultOverlayRecords = records;
         // selectedId: null — nothing was actually clicked, this is the
         // default overlay, not any one circular chart's own selection. A
         // real click afterward runs applyCircularChartSelectionChange()

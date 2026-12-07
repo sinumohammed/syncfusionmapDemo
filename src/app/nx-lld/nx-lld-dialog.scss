@@ -187,14 +187,20 @@
 .nx-lld-dialog-required {
   color: #d32f2f;
 }
-// Capacity value + its Auto Save button on one line.
+// Capacity Type + value + its Save button on one line. min-width 0 and
+// the infix's width auto: Material's own 180px minimum per field would
+// otherwise push the button out of the popup.
 .nx-lld-dialog-capacity {
   display: flex;
   align-items: center;
   gap: 8px;
 
   > .mat-form-field {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  ::ng-deep .mat-form-field-infix {
+    width: auto;
   }
 }
 // The Auto capacity's Save: an icon button centred on the input box — the
@@ -317,28 +323,58 @@
   gap: 4px 12px;
 }
 
-// Sub-group popup: Service Role / Capacity are saved on their own (inline).
-.nx-lld-dialog-inline-tag {
-  font-size: 11px;
-  color: #6b7280;
+// Sub-group popup: Service Role / Capacity, each with its own inline save.
+.nx-lld-dialog-section--compact {
+  gap: 6px;
+  padding: 10px 14px;
 }
 .nx-lld-dialog-inline-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 16px;
+
+  .nx-lld-dialog-section-title {
+    min-width: 96px;
+  }
 }
 .nx-lld-dialog-role {
   display: flex;
+  flex: 1 1 auto;
   gap: 20px;
 }
 .nx-lld-dialog-apply--inline {
   margin: 0;
 }
-.nx-lld-dialog-badge--off {
-  background: #fee2e2;
-  color: #b91c1c;
+// Capacity Type beside the value, narrower.
+.nx-lld-dialog-capacity > .nx-lld-dialog-capacity-type {
+  flex: 0 0 130px;
+}
+// Element + attribute path on one small line ("Path  .\CAPACITY|…"),
+// ellipsis when long — the full path on hover.
+.nx-lld-dialog-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+  color: #6b7280;
+
+  span {
+    flex: none;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  code {
+    overflow: hidden;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #eef2f7;
+    color: #334155;
+    font-family: Consolas, "Courier New", monospace;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 }
 // Status (read-only) with its series under it.
 .nx-lld-dialog-status {
@@ -361,8 +397,4 @@
   align-items: center;
   font-size: 13px;
   color: #374151;
-}
-// Under the Service Role radios (no field above to pull it up into).
-.nx-lld-dialog-paths--hint {
-  margin-top: 6px;
 }

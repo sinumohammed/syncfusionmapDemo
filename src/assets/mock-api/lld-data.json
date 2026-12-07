@@ -143,8 +143,8 @@
       "equipmentId": 748770,
       "equipmentName": "V-4401",
       "capacity": 350,
+      "capacityEquipmentMapId": 9,
       "serviceType": "GROSS",
-      "isPrimary": true,
       "seriesId": -2,
       "seriesAuto": false
     },
@@ -154,8 +154,8 @@
       "equipmentId": 748720,
       "equipmentName": "V-4301",
       "capacity": 210,
+      "capacityEquipmentMapId": 9,
       "serviceType": "GROSS",
-      "isPrimary": true,
       "seriesId": -3,
       "seriesAuto": false
     },
@@ -165,8 +165,8 @@
       "equipmentId": 582875,
       "equipmentName": "V-4201",
       "capacity": 1200,
+      "capacityEquipmentMapId": 9,
       "serviceType": "GROSS",
-      "isPrimary": true,
       "seriesId": -5,
       "seriesAuto": true
     }

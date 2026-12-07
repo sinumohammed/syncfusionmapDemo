@@ -19,6 +19,7 @@ import { NxLldConfigComponent } from "./nx-lld-config.component";
 import { NxLldConfirmDialogComponent } from "./nx-lld-confirm-dialog.component";
 import { NxLldGroupDialogComponent } from "./nx-lld-group-dialog.component";
 import { NxLldGroupsComponent } from "./nx-lld-groups.component";
+import { NxLldViewStationsComponent } from "./nx-lld-view-stations.component";
 import { NxLldLdFilterComponent } from "./nx-lld-ld-filter.component";
 import { NxLldRowActionsCellComponent } from "./nx-lld-row-actions-cell.component";
 import { NxLldSeriesSubGroupDialogComponent } from "./nx-lld-series-subgroup-dialog.component";
@@ -50,7 +51,8 @@ import { NxLldViewDialogComponent } from "./nx-lld-view-dialog.component";
     NxLldGroupsComponent,
     NxLldRowActionsCellComponent,
     NxLldSubGroupsComponent,
-    NxLldLdFilterComponent
+    NxLldLdFilterComponent,
+    NxLldViewStationsComponent
   ],
   imports: [
     CommonModule,
@@ -79,6 +81,7 @@ import { NxLldViewDialogComponent } from "./nx-lld-view-dialog.component";
     NxLldGroupsComponent,
     NxLldSubGroupsComponent,
     NxLldLdFilterComponent,
+    NxLldViewStationsComponent,
     MatTabsModule
   ]
 })

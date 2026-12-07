@@ -22,8 +22,6 @@ export interface LldSeriesSubGroupDialogData {
   groups: LldGroup[];
   // Pre-selected group: the tab's pick (null under All).
   groupId: number | null;
-  // The view's stations — shown as chips, not selectable.
-  stationNames: string[];
   token: string;
 }
 
@@ -44,18 +42,17 @@ interface LldDetailsResult {
 }
 
 // UC-06 "LD - Sub-group Configuration": Group Name (pre-selected from the
-// tab), Equipment Type (the group's, read-only), the view's Stations
-// (chips, view only), Equipment, then — once an equipment is picked —
+// tab; its Equipment Type as the hint), Equipment, then — once an equipment is picked —
 // what GetEquipmentDetails reports for it (see LldEquipmentDetails):
-// - Service Role: Primary / Standby (the role row's value to start with),
-//   sent with the final Save.
-// - Service: the rows with a ServiceType (GROSS, GAS …); the pick shows
-//   its Capacity, saved on its own through THAT row's paths.
+// - Service Role: Primary / Standby, saved on its own (inline save,
+//   IsPrimary through the role row's Element / Attribute path).
+// - Capacity: Capacity Type = the rows with a ServiceType (GROSS, GAS …);
+//   the pick shows its capacity, saved on its own through THAT row's paths.
 // - Status: read-only, shown as its series (Available / Unavailable, in
 //   the series' colour). The series is set elsewhere, not picked here.
-// The final Save sends group (+ its type), equipment, service and service
-// role (the series as saved, untouched); Edit fills them back from the
-// saved sub-group. Only the capacity has its own inline save.
+// The final Save (SaveLDSubGroup) sends group, equipment and the picked
+// Capacity Type's row (capacityEquipmentMapId) with its capacity; Edit
+// picks that row again. (The view's stations are at the tab header.)
 // TODO(host): the sub-group save and the inline save go to the mock only.
 @Component({
   selector: "app-nx-lld-series-subgroup-dialog",
@@ -72,8 +69,8 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
   details: LldEquipmentDetails | null = null;
   detailsLoading = false;
   detailsError = "";
-  // The capacity's inline save running, and its failure.
-  inlineSaving = false;
+  // An inline save running (capacity / role), and its failure.
+  inlineSaving: "capacity" | "role" | null = null;
   inlineError = "";
   saving = false;
   saveError = "";
@@ -93,9 +90,10 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     this.form = this.fb.group({
       groupId: [{ value: sub?.groupId ?? data.groupId ?? null, disabled: sub?.id != null }, Validators.required],
       equipmentId: [sub?.equipmentId ?? null, Validators.required],
-      isPrimary: [sub?.isPrimary ?? null],
-      serviceType: [sub?.serviceType ?? null],
-      capacity: [null],
+      isPrimary: [null],
+      // The Capacity Type: its row's CapacityEquipmentMapId.
+      capacityMapId: [sub?.capacityEquipmentMapId ?? null],
+      capacity: [null]
     });
     this.subscriptions.add(this.form.valueChanges.subscribe(() => (this.saveError = "")));
     // A new group: its equipment and series replace the old picks.
@@ -117,7 +115,7 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     );
     // A new service: its capacity in the box.
     this.subscriptions.add(
-      this.form.get("serviceType")!.valueChanges.subscribe(() =>
+      this.form.get("capacityMapId")!.valueChanges.subscribe(() =>
         this.form.patchValue({ capacity: this.service?.capacity ?? null }, { emitEvent: false })
       )
     );
@@ -164,10 +162,15 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     return this.typeOptions.find(o => o.value === Number(type))?.label ?? String(type);
   }
 
-  // The picked service's row (its capacity and paths).
+  // The picked Capacity Type's row (its capacity and paths).
   get service(): LldEquipmentAttribute | null {
-    const type = this.form.get("serviceType")!.value;
-    return this.details?.services.find(s => s.serviceType === type) ?? null;
+    const mapId = this.form.get("capacityMapId")!.value;
+    return this.details?.services.find(s => s.mapId === mapId) ?? null;
+  }
+
+  get roleChanged(): boolean {
+    const role = this.details?.serviceRole;
+    return !!role && this.form.get("isPrimary")!.value != null && this.form.get("isPrimary")!.value !== role.isPrimary;
   }
 
   // The Status row's reading, else the picked service's.
@@ -207,7 +210,32 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
       return;
     }
     if (service && this.capacityChanged) {
-      this.saveAttribute(service, value, () => (service.capacity = value));
+      this.runInlineSave(
+        "capacity",
+        this.lldService.saveCapacity(
+          this.form.get("equipmentId")!.value,
+          { ElementVersionId: service.elementVersionId, ElementPath: service.elementPath, AttributePath: service.attributePath, Capacity: value },
+          this.data.token
+        ),
+        () => (service.capacity = value)
+      );
+    }
+  }
+
+  // Inline save: Primary (true) / Standby (false) through the role row's paths.
+  saveServiceRole(): void {
+    const role = this.details?.serviceRole;
+    const value = this.form.get("isPrimary")!.value as boolean | null;
+    if (role && value != null && this.roleChanged) {
+      this.runInlineSave(
+        "role",
+        this.lldService.saveServiceRole(
+          this.form.get("equipmentId")!.value,
+          { ElementVersionId: role.elementVersionId, ElementPath: role.elementPath, AttributePath: role.attributePath, IsPrimary: value },
+          this.data.token
+        ),
+        () => (role.isPrimary = value)
+      );
     }
   }
 
@@ -221,13 +249,13 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     const payload: LldSeriesSubGroup = {
       id: this.data.subGroup?.id ?? null,
       groupId: value.groupId,
-      groupType: this.group?.type ?? this.data.subGroup?.groupType ?? null,
       equipmentId: value.equipmentId,
       equipmentName: this.equipments.find(e => e.id === value.equipmentId)?.name ?? this.data.subGroup?.equipmentName ?? "",
-      serviceType: value.serviceType ?? null,
-      // What's saved for the service (the inline save), not a typed value.
+      capacityEquipmentMapId: this.service?.mapId ?? null,
+      serviceType: this.service?.serviceType ?? null,
+      // What's saved for it (the inline save), not a typed value.
       capacity: this.service?.capacity ?? null,
-      isPrimary: value.isPrimary ?? null,
+      isVisible: sub?.isVisible ?? true,
       // Set elsewhere — kept as saved.
       seriesId: sub?.seriesId ?? null,
       seriesAuto: sub?.seriesAuto ?? false
@@ -282,9 +310,9 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     );
   }
 
-  // A picked equipment's details: its role and services. Edit's first load
-  // keeps the saved role and service (when the equipment still has it);
-  // a new pick takes the role row's value and the first service.
+  // A picked equipment's details: its role and Capacity Types. Edit's first
+  // load keeps the saved Capacity Type (when the equipment still has it),
+  // else the first.
   private applyDetails(result: LldDetailsResult): void {
     this.details = result.details;
     this.detailsError = result.error;
@@ -292,10 +320,10 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     if (!d) {
       return;
     }
-    const saved = result.fill ? null : this.form.get("serviceType")!.value;
-    const serviceType = d.services.find(s => s.serviceType === saved)?.serviceType ?? d.services[0]?.serviceType ?? null;
-    const isPrimary = result.fill ? d.serviceRole?.isPrimary ?? null : this.form.get("isPrimary")!.value;
-    this.form.patchValue({ isPrimary, serviceType }, { emitEvent: false });
+    const sub = this.data.subGroup;
+    const saved = result.fill ? null : d.services.find(s => s.mapId === sub?.capacityEquipmentMapId) ?? d.services.find(s => s.serviceType === sub?.serviceType);
+    const capacityMapId = (saved ?? d.services[0])?.mapId ?? null;
+    this.form.patchValue({ isPrimary: d.serviceRole?.isPrimary ?? null, capacityMapId }, { emitEvent: false });
     this.form.patchValue({ capacity: this.service?.capacity ?? null }, { emitEvent: false });
   }
 
@@ -305,33 +333,20 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     this.details = null;
     this.detailsError = "";
     this.inlineError = "";
-    this.form.patchValue({ isPrimary: null, serviceType: null, capacity: null }, { emitEvent: false });
+    this.form.patchValue({ isPrimary: null, capacityMapId: null, capacity: null }, { emitEvent: false });
   }
 
-  private saveAttribute(row: LldEquipmentAttribute, value: number | null, onSaved: () => void): void {
-    const equipmentId = this.form.get("equipmentId")!.value;
-    if (this.inlineSaving || equipmentId == null) {
+  // One inline save at a time; the row takes the value once it's saved.
+  private runInlineSave(kind: "capacity" | "role", save$: Observable<unknown>, onSaved: () => void): void {
+    if (this.inlineSaving) {
       return;
     }
-    this.inlineSaving = true;
+    this.inlineSaving = kind;
     this.inlineError = "";
-    this.lldService
-      .saveEquipmentAttribute(
-        equipmentId,
-        {
-          ElementVersionId: row.elementVersionId,
-          CapacityEquipmentMapId: row.mapId,
-          ElementPath: row.elementPath,
-          AttributePath: row.attributePath,
-          Value: value
-        },
-        this.data.token
-      )
-      .pipe(finalize(() => this.refresh(() => (this.inlineSaving = false))))
-      .subscribe({
-        next: () => this.refresh(onSaved),
-        error: err => this.refresh(() => (this.inlineError = apiErrorMessage(err)))
-      });
+    save$.pipe(finalize(() => this.refresh(() => (this.inlineSaving = null)))).subscribe({
+      next: () => this.refresh(onSaved),
+      error: err => this.refresh(() => (this.inlineError = apiErrorMessage(err)))
+    });
   }
 
   private toNumber(value: unknown): number | null {

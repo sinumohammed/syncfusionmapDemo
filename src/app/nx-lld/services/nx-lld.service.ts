@@ -7,8 +7,9 @@ import {
   LldApiResult,
   LldApiStatus,
   LldEquipment,
+  LldCapacitySave,
   LldEquipmentAttributeResponse,
-  LldEquipmentAttributeSave,
+  LldServiceRoleSave,
   LldEquipmentDetails,
   LldEquipmentResponse,
   LldGroup,
@@ -31,6 +32,7 @@ import {
   parseUnits,
   toGroupTypeOptions,
   toEquipmentDetails,
+  toSubGroupRequest,
   toLdData
 } from "../model/nx-lld.model";
 
@@ -61,15 +63,11 @@ export const LLD_EQUIPMENTS_URL = "LimitDiagram/GetEquipmentByGroupId";
 // An equipment's attributes — services + capacity, service role, status
 // (see getEquipmentDetails()).
 export const LLD_EQUIPMENT_DETAILS_URL = "api/LimitDiagram/GetEquipmentDetails";
-// TODO(host): the inline saves (a service's capacity, the service role) —
-// URL and request not known yet; the mock answers.
-export const LLD_SAVE_EQUIPMENT_ATTRIBUTE_URL = "api/LimitDiagram/SaveEquipmentAttribute";
 // A group type's series (see getSeries()).
 export const LLD_SERIES_URL = "LimitDiagram/GetLDSeries";
-// TODO(host): the split Sub-groups tab's save / delete — no API yet, the
-// mock answers both. Save = add (no id) AND edit (with id), same URL.
+// The split Sub-groups tab's save: add (subGroupID 0), edit AND delete
+// (isDeleted true), same URL (see toSubGroupRequest()).
 export const LLD_SAVE_SERIES_SUBGROUP_URL = "LimitDiagram/SaveLDSubGroup";
-export const LLD_DELETE_SERIES_SUBGROUP_URL = "LimitDiagram/DeleteLDSubGroup";
 // TODO(host): the LLD viewer's data call (BSW / TGOR / RF / Minimum Bar /
 // deferments …) — URL, request and response are guesses; the mock answers.
 export const LLD_LD_DATA_URL = "LimitDiagram/GetLDData";
@@ -589,26 +587,43 @@ export class NxLldService {
     ).pipe(map(result => toEquipmentDetails(unwrapResult(result) ?? [])));
   }
 
-  // An inline save: one attribute's value (a service's capacity, the service
-  // role's IsPrimary) through its Element / Attribute path.
-  // TODO(host): the real call — URL and request are guesses.
-  saveEquipmentAttribute(equipmentId: number, request: LldEquipmentAttributeSave, token: string): Observable<unknown> {
-    // TEMP: to check the payload while testing — remove afterwards.
-    console.log("[LLD] SaveEquipmentAttribute payload", request);
-    if (USE_MOCK) {
-      return this.mockEquipmentRows(equipmentId).pipe(
-        delay(MOCK_LATENCY_MS),
-        map(rows => {
-          const row = rows.find(r => r.CapacityEquipmentMapId === request.CapacityEquipmentMapId);
-          const target = row && (row.ServiceType ? row.Capacity : row.ServiceRole);
-          if (target) {
-            target.Value = request.Value;
-          }
-          return true;
-        })
-      );
-    }
-    return this.post<LldApiResult<unknown>>(LLD_SAVE_EQUIPMENT_ATTRIBUTE_URL, request, token).pipe(map(result => assertOk(result)));
+  // Inline save: a Capacity Type's capacity through its row's paths.
+  // TODO(host): no API yet — only logs the payload (and keeps the mock's
+  // copy in step); replace the body with the real call.
+  saveCapacity(equipmentId: number, request: LldCapacitySave, token: string): Observable<unknown> {
+    console.log("[LLD] Save capacity payload", request);
+    return this.mockSaveAttribute(equipmentId, request, row => row.Capacity, request.Capacity);
+  }
+
+  // Inline save: the Service Role (IsPrimary) through its row's paths.
+  // TODO(host): no API yet — only logs the payload, as saveCapacity().
+  saveServiceRole(equipmentId: number, request: LldServiceRoleSave, token: string): Observable<unknown> {
+    console.log("[LLD] Save service role payload", request);
+    return this.mockSaveAttribute(equipmentId, request, row => row.ServiceRole, request.IsPrimary);
+  }
+
+  // The mock's copy of the row with these paths takes the value, so it's
+  // there on reopening.
+  private mockSaveAttribute(
+    equipmentId: number,
+    paths: { ElementVersionId: number; ElementPath: string; AttributePath: string },
+    reading: (row: LldEquipmentAttributeResponse) => { Value: unknown } | null,
+    value: number | boolean
+  ): Observable<unknown> {
+    const same = (a: string, b: string) => (a ?? "").toLowerCase() === (b ?? "").toLowerCase();
+    return this.mockEquipmentRows(equipmentId).pipe(
+      delay(MOCK_LATENCY_MS),
+      map(rows => {
+        const row = rows.find(
+          r => r.ElementVersionId === paths.ElementVersionId && same(r.ElementPath, paths.ElementPath) && same(r.AttributePath, paths.AttributePath)
+        );
+        const target = row && reading(row);
+        if (target) {
+          target.Value = value;
+        }
+        return true;
+      })
+    );
   }
 
   // The mock's copy per equipment, so a saved value is there on reopening.
@@ -761,20 +776,30 @@ export class NxLldService {
   }
 
   // ------------------------------------------- sub-groups (split tab)
-  // TODO(host): mock only until the API is known (see
-  // LLD_SAVE_SERIES_SUBGROUP_URL).
+  // SaveLDSubGroup. Returns the saved sub-group, with its server id when
+  // the API reports one (ID).
   saveSeriesSubGroup(subGroup: LldSeriesSubGroup, token: string): Observable<LldSeriesSubGroup> {
+    const request = toSubGroupRequest(subGroup);
+    // TEMP: to check the SaveLDSubGroup payload while testing — remove afterwards.
+    console.log(`[LLD] SaveLDSubGroup payload (${request.isDeleted ? "delete" : request.subGroupID ? "edit" : "add"})`, request);
     if (USE_MOCK) {
-      return this.mock(() => this.upsert("seriesSubGroups", subGroup)).pipe(this.reportSaveFailure<LldSeriesSubGroup>());
+      return this.mock(() => {
+        if (subGroup.isDeleted) {
+          this.store.seriesSubGroups = this.store.seriesSubGroups.filter(s => s.id !== subGroup.id);
+          return subGroup;
+        }
+        return this.upsert("seriesSubGroups", subGroup);
+      }).pipe(this.reportSaveFailure<LldSeriesSubGroup>());
     }
-    return this.post<LldSeriesSubGroup>(LLD_SAVE_SERIES_SUBGROUP_URL, subGroup, token).pipe(this.reportSaveFailure<LldSeriesSubGroup>());
+    return this.post<LldApiStatus>(LLD_SAVE_SERIES_SUBGROUP_URL, request, token).pipe(
+      map(result => ({ ...subGroup, id: assertOk(result).ID || subGroup.id })),
+      this.reportSaveFailure<LldSeriesSubGroup>()
+    );
   }
 
-  deleteSeriesSubGroup(id: number, token: string): Observable<unknown> {
-    if (USE_MOCK) {
-      return this.mock(() => (this.store.seriesSubGroups = this.store.seriesSubGroups.filter(s => s.id !== id)));
-    }
-    return this.post<unknown>(LLD_DELETE_SERIES_SUBGROUP_URL, { id }, token);
+  // Delete = the same save with isDeleted true.
+  deleteSeriesSubGroup(subGroup: LldSeriesSubGroup, token: string): Observable<LldSeriesSubGroup> {
+    return this.saveSeriesSubGroup({ ...subGroup, isDeleted: true }, token);
   }
 
   // --------------------------------------------------------- sub-groups

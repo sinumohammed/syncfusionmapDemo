@@ -8,3 +8,16 @@
 .lld-split-tabs {
   padding: 0 16px;
 }
+// The stations sit over the tab header's empty right end (the header is
+// 48px tall), so they're in view from every tab.
+.lld-split-tabs-wrap {
+  position: relative;
+}
+.lld-split-stations {
+  position: absolute;
+  top: 0;
+  right: 16px;
+  z-index: 1;
+  max-width: 55%;
+  height: 48px;
+}

@@ -1,8 +1,8 @@
 import { ChangeDetectorRef, Component, Input, NgZone, OnChanges, OnDestroy, SimpleChanges } from "@angular/core";
 import { MatDialog } from "@angular/material/dialog";
 import { asapScheduler, from, Observable, of, Subject, Subscription } from "rxjs";
-import { catchError, concatMap, filter, finalize, observeOn, switchMap } from "rxjs/operators";
-import { groupTypeId, LldGroupTypeOption, LldGroupWithSubGroups, LldSeries, LldSeriesSubGroup, LldView } from "./model/nx-lld.model";
+import { catchError, concatMap, finalize, observeOn, switchMap } from "rxjs/operators";
+import { groupTypeId, LldGroupTypeOption, LldGroupWithSubGroups, LldSeries, LldSeriesSubGroup } from "./model/nx-lld.model";
 import { apiErrorMessage, LldViewSelection, NxLldService, selectedViewId } from "./services/nx-lld.service";
 import { LldSeriesSubGroupDialogData, NxLldSeriesSubGroupDialogComponent } from "./nx-lld-series-subgroup-dialog.component";
 import { LldConfirmDialogData, NxLldConfirmDialogComponent } from "./nx-lld-confirm-dialog.component";
@@ -22,8 +22,8 @@ interface LldSubGroupRow {
 // (All, or one of the view's groups) and its sub-groups. Add Sub-group
 // works either way — the popup (NxLldSeriesSubGroupDialogComponent) has its
 // own Group dropdown, pre-selected with the tab's pick. Gets the picked view
-// as the host passes it, {"LDID":[21]}; loads its details for the stations
-// the popup shows.
+// as the host passes it, {"LDID":[21]}. (The view's stations are shown at
+// the tab header — NxLldViewStationsComponent.)
 @Component({
   selector: "app-nx-lld-subgroups",
   templateUrl: "./nx-lld-subgroups.component.html",
@@ -49,8 +49,6 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
   viewId: number | null = null;
   groups: LldGroupWithSubGroups[] = [];
   selectedGroupId: number = LLD_ALL_GROUPS;
-  // The view's details — its stations go to the popup.
-  view: LldView | null = null;
   // Rebuilt only when the groups, the pick or the series change — a getter
   // would hand *ngFor new rows on every check and swallow button clicks.
   rows: LldSubGroupRow[] = [];
@@ -63,7 +61,6 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
 
   // switchMap drops a still-running fetch for a view that's no longer picked.
   private readonly groupsRequest$ = new Subject<number | null>();
-  private readonly viewRequest$ = new Subject<number | null>();
   private readonly subscriptions = new Subscription();
 
   constructor(private lldService: NxLldService, private dialog: MatDialog, private cdr: ChangeDetectorRef, private zone: NgZone) {
@@ -91,29 +88,6 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
         )
         .subscribe(groups => this.refresh(() => this.setGroups(groups)))
     );
-    this.subscriptions.add(
-      this.viewRequest$
-        .pipe(
-          switchMap(
-            (viewId: number | null): Observable<LldView | null> =>
-              viewId == null
-                ? of(null)
-                : this.lldService.getViewDetails(viewId, this.token).pipe(
-                    catchError((err: unknown) => {
-                      console.error("[LLD] GetLDViewDetails failed:", apiErrorMessage(err), err);
-                      return of<LldView | null>(null);
-                    })
-                  )
-          )
-        )
-        .subscribe((view: LldView | null) => this.refresh(() => (this.view = view)))
-    );
-    // This view was just edited — its stations may have changed.
-    this.subscriptions.add(
-      this.lldService.viewSaved$
-        .pipe(filter((id: number | null) => id != null && id === this.viewId))
-        .subscribe(() => this.viewRequest$.next(this.viewId))
-    );
   }
 
   get selectedGroup(): LldGroupWithSubGroups | null {
@@ -137,10 +111,8 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
       if (id !== this.viewId) {
         this.viewId = id;
         this.groups = [];
-        this.view = null;
         this.selectedGroupId = LLD_ALL_GROUPS;
         this.updateRows();
-        this.viewRequest$.next(id);
         this.reload();
       }
     }
@@ -181,7 +153,7 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
         if (confirmed) {
           this.refresh(() => (this.busy = true));
           this.lldService
-            .deleteSeriesSubGroup(row.subGroup.id!, this.token)
+            .deleteSeriesSubGroup(row.subGroup, this.token)
             .pipe(finalize(() => this.refresh(() => (this.busy = false))))
             .subscribe({
               next: () => this.reload(),
@@ -201,7 +173,7 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
       .open<NxLldSeriesSubGroupDialogComponent, LldSeriesSubGroupDialogData, LldSeriesSubGroup>(NxLldSeriesSubGroupDialogComponent, {
         width: "480px",
         maxWidth: "95vw",
-        data: { subGroup, groups, groupId, stationNames: this.view?.stationNames ?? [], token: this.token }
+        data: { subGroup, groups, groupId, token: this.token }
       })
       .afterClosed()
       .subscribe(saved => {

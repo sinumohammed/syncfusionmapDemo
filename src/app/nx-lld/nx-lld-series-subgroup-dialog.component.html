@@ -10,21 +10,9 @@
       <mat-select formControlName="groupId" required>
         <mat-option *ngFor="let g of data.groups" [value]="g.id">{{ g.name }}</mat-option>
       </mat-select>
+      <mat-hint *ngIf="equipmentTypeName">Equipment Type: {{ equipmentTypeName }}</mat-hint>
       <mat-error *ngIf="form.get('groupId')?.hasError('required')">Group is required</mat-error>
     </mat-form-field>
-
-    <div class="nx-lld-dialog-readonly">
-      <span class="nx-lld-dialog-readonly-label">Equipment Type</span>
-      <span>{{ equipmentTypeName || "—" }}</span>
-    </div>
-
-    <div class="nx-lld-dialog-readonly">
-      <span class="nx-lld-dialog-readonly-label">Station</span>
-      <span class="nx-lld-dialog-chips">
-        <span class="nx-lld-dialog-chip" *ngFor="let s of data.stationNames">{{ s }}</span>
-        <span *ngIf="!data.stationNames.length">—</span>
-      </span>
-    </div>
 
     <mat-form-field appearance="fill">
       <mat-label>Equipment</mat-label>
@@ -38,59 +26,65 @@
     <div class="nx-lld-dialog-field-error" *ngIf="detailsError">Failed to load the equipment's details: {{ detailsError }}</div>
 
     <ng-container *ngIf="hasEquipment && details">
-      <!-- Service Role: saved with the final Save. -->
-      <section class="nx-lld-dialog-section">
-        <div class="nx-lld-dialog-section-head">
+      <!-- Service Role: its own inline save (IsPrimary through the role row's paths). -->
+      <section class="nx-lld-dialog-section nx-lld-dialog-section--compact" *ngIf="details.serviceRole as role">
+        <div class="nx-lld-dialog-inline-row">
           <span class="nx-lld-dialog-section-title">Service Role</span>
+          <mat-radio-group formControlName="isPrimary" class="nx-lld-dialog-role">
+            <mat-radio-button [value]="true" color="primary">Primary</mat-radio-button>
+            <mat-radio-button [value]="false" color="primary">Standby</mat-radio-button>
+          </mat-radio-group>
+          <button
+            mat-icon-button
+            type="button"
+            class="nx-lld-dialog-apply nx-lld-dialog-apply--inline"
+            (click)="saveServiceRole()"
+            [disabled]="!roleChanged || !!inlineSaving"
+            matTooltip="Save service role"
+            aria-label="Save service role"
+          >
+            <svg viewBox="0 0 24 24" class="nx-lld-icon">
+              <path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z" />
+            </svg>
+          </button>
         </div>
-        <mat-radio-group formControlName="isPrimary" class="nx-lld-dialog-role">
-          <mat-radio-button [value]="true" color="primary">Primary</mat-radio-button>
-          <mat-radio-button [value]="false" color="primary">Standby</mat-radio-button>
-        </mat-radio-group>
-        <div class="nx-lld-dialog-paths nx-lld-dialog-paths--hint" *ngIf="details.serviceRole as role">
-          <div><span>Element path:</span> {{ role.elementPath || "—" }}</div>
-          <div><span>Attribute path:</span> {{ role.attributePath || "—" }}</div>
+        <div class="nx-lld-dialog-path" [title]="role.elementPath + role.attributePath">
+          <span>Path</span><code>{{ role.elementPath }}{{ role.attributePath }}</code>
         </div>
       </section>
 
-      <!-- Service + its Capacity: the capacity's own inline save, through the picked service's paths. -->
-      <section class="nx-lld-dialog-section" *ngIf="details.services.length">
-        <div class="nx-lld-dialog-section-head">
-          <span class="nx-lld-dialog-section-title">Service &amp; Capacity</span>
-          <span class="nx-lld-dialog-inline-tag">Capacity saved on its own</span>
-        </div>
-        <mat-form-field appearance="outline">
-          <mat-label>Service</mat-label>
-          <mat-select formControlName="serviceType">
-            <mat-option *ngFor="let s of details.services" [value]="s.serviceType">{{ s.serviceType }}</mat-option>
-          </mat-select>
-        </mat-form-field>
-        <ng-container *ngIf="service as svc">
-          <div class="nx-lld-dialog-capacity">
-            <mat-form-field appearance="outline">
-              <mat-label>Capacity</mat-label>
-              <input matInput type="number" min="0" formControlName="capacity" />
-              <mat-hint *ngIf="capacityChanged">Not saved yet</mat-hint>
-            </mat-form-field>
-            <button
-              mat-icon-button
-              type="button"
-              class="nx-lld-dialog-apply"
-              (click)="saveCapacity()"
-              [disabled]="!capacityChanged || inlineSaving"
-              matTooltip="Save capacity"
-              aria-label="Save capacity"
-            >
-              <svg viewBox="0 0 24 24" class="nx-lld-icon">
+      <!-- Capacity: Capacity Type picks the row; the value has its own inline save through that row's paths. -->
+      <section class="nx-lld-dialog-section nx-lld-dialog-section--compact" *ngIf="details.services.length">
+        <span class="nx-lld-dialog-section-title">Capacity</span>
+        <div class="nx-lld-dialog-capacity">
+          <mat-form-field appearance="outline" class="nx-lld-dialog-capacity-type">
+            <mat-label>Capacity Type</mat-label>
+            <mat-select formControlName="capacityMapId">
+              <mat-option *ngFor="let s of details.services" [value]="s.mapId">{{ s.serviceType }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Capacity</mat-label>
+            <input matInput type="number" min="0" formControlName="capacity" />
+            <mat-hint *ngIf="capacityChanged">Not saved yet</mat-hint>
+          </mat-form-field>
+          <button
+            mat-icon-button
+            type="button"
+            class="nx-lld-dialog-apply"
+            (click)="saveCapacity()"
+            [disabled]="!capacityChanged || !!inlineSaving"
+            matTooltip="Save capacity"
+            aria-label="Save capacity"
+          >
+            <svg viewBox="0 0 24 24" class="nx-lld-icon">
               <path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z" />
             </svg>
-            </button>
-          </div>
-          <div class="nx-lld-dialog-paths">
-            <div><span>Element path:</span> {{ svc.elementPath || "—" }}</div>
-            <div><span>Attribute path:</span> {{ svc.attributePath || "—" }}</div>
-          </div>
-        </ng-container>
+          </button>
+        </div>
+        <div class="nx-lld-dialog-path" *ngIf="service as svc" [title]="svc.elementPath + svc.attributePath">
+          <span>Path</span><code>{{ svc.elementPath }}{{ svc.attributePath }}</code>
+        </div>
       </section>
       <div class="nx-lld-dialog-field-error" *ngIf="inlineError">{{ inlineError }}</div>
 
@@ -109,5 +103,5 @@
 </div>
 <div mat-dialog-actions align="end">
   <button mat-button mat-dialog-close [disabled]="saving">Cancel</button>
-  <button mat-flat-button color="primary" (click)="save()" [disabled]="saving || listsLoading || detailsLoading || inlineSaving">Save Sub-group</button>
+  <button mat-flat-button color="primary" (click)="save()" [disabled]="saving || listsLoading || detailsLoading || !!inlineSaving">Save Sub-group</button>
 </div>

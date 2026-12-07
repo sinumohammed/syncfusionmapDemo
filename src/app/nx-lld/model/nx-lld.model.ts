@@ -246,26 +246,53 @@ export interface LldEquipment {
 }
 
 // ------------------------------------------------- sub-groups (split tab)
-// What the Sub-groups tab's popup saves (UC-06). TODO(host): no API yet —
-// the mock stores these.
+// What the Sub-groups tab's popup saves (UC-06) — SaveLDSubGroup (see
+// toSubGroupRequest()). TODO(host): no list API yet — the mock stores these.
 export interface LldSeriesSubGroup {
   id?: number | null;
   groupId: number;
-  // The group's type (its ElementTypeId — LldGroup.type), sent with it.
-  groupType: number | null;
   // GetEquipmentByGroupId's EquipmentId; the name is kept for the table.
   equipmentId: number | null;
   equipmentName: string;
-  // The picked service (a GetEquipmentDetails ServiceType: "GROSS", "GAS")
-  // and its capacity as shown when saved — for the table. The capacity
-  // itself is written by its own inline save (saveEquipmentAttribute()).
+  // The picked Capacity Type: its GetEquipmentDetails row
+  // (CapacityEquipmentMapId) and ServiceType ("GROSS", "GAS" — for the
+  // table), with its capacity as saved. The capacity itself is written by
+  // its own inline save (NxLldService.saveCapacity()).
+  capacityEquipmentMapId: number | null;
   serviceType: string | null;
   capacity: number | null;
-  // Service Role: true = Primary, false = Standby, null = not picked.
-  isPrimary: boolean | null;
+  isVisible?: boolean;
+  // Set only by Delete (a SaveLDSubGroup with isDeleted true).
+  isDeleted?: boolean;
   // GetLDSeries' Id — picked (Manual) or the telemetry's (Auto).
   seriesId: number | null;
   seriesAuto: boolean;
+}
+
+// SaveLDSubGroup's input (LDSubGroup) — add (subGroupID 0), edit AND delete
+// (isDeleted true), same URL. startYear / isFLD are nullable — not sent.
+export interface LldSaveSubGroupRequest {
+  subGroupID: number;
+  groupID: number;
+  equipment: string;
+  isDeleted: boolean;
+  equipmentId: number | null;
+  capacityEquipmentMapId: number | null;
+  capacity: number | null;
+  isVisible: boolean;
+}
+
+export function toSubGroupRequest(subGroup: LldSeriesSubGroup): LldSaveSubGroupRequest {
+  return {
+    subGroupID: subGroup.id ?? 0,
+    groupID: subGroup.groupId,
+    equipment: subGroup.equipmentName,
+    isDeleted: !!subGroup.isDeleted,
+    equipmentId: subGroup.equipmentId,
+    capacityEquipmentMapId: subGroup.capacityEquipmentMapId,
+    capacity: subGroup.capacity,
+    isVisible: subGroup.isVisible ?? true
+  };
 }
 
 // One reading in a GetEquipmentDetails row (Capacity / Status /
@@ -316,14 +343,21 @@ export interface LldEquipmentDetails {
   status: LldEquipmentAttribute | null;
 }
 
-// An inline save: one attribute's value, written through its paths.
-// TODO(host): the request shape is a guess (see saveEquipmentAttribute()).
-export interface LldEquipmentAttributeSave {
+// The inline saves: the value written through its row's paths.
+// TODO(host): no API yet — see NxLldService.saveCapacity() / saveServiceRole().
+export interface LldCapacitySave {
   ElementVersionId: number;
-  CapacityEquipmentMapId: number;
   ElementPath: string;
   AttributePath: string;
-  Value: number | boolean | null;
+  Capacity: number;
+}
+
+export interface LldServiceRoleSave {
+  ElementVersionId: number;
+  ElementPath: string;
+  AttributePath: string;
+  // Primary = true, Standby = false.
+  IsPrimary: boolean;
 }
 
 export function toEquipmentDetails(rows: LldEquipmentAttributeResponse[]): LldEquipmentDetails {

@@ -7,20 +7,24 @@
 
 <!-- matTabContent: each tab is built when opened, so it refetches — a group
      added in Groups shows up in Sub-groups' picker. -->
-<mat-tab-group class="lld-split-tabs" animationDuration="0ms">
-  <mat-tab label="View">
-    <ng-template matTabContent>
-      <app-nx-lld-view-details [viewSelection]="viewSelection" [hasPermission]="hasPermission"></app-nx-lld-view-details>
-    </ng-template>
-  </mat-tab>
-  <mat-tab label="Groups">
-    <ng-template matTabContent>
-      <app-nx-lld-groups [viewSelection]="viewSelection" [hasPermission]="hasPermission"></app-nx-lld-groups>
-    </ng-template>
-  </mat-tab>
-  <mat-tab label="Sub-groups">
-    <ng-template matTabContent>
-      <app-nx-lld-subgroups [viewSelection]="viewSelection" [hasPermission]="hasPermission"></app-nx-lld-subgroups>
-    </ng-template>
-  </mat-tab>
-</mat-tab-group>
+<!-- The view's stations, at the right end of the tab header — seen from every tab. -->
+<div class="lld-split-tabs-wrap">
+  <app-nx-lld-view-stations class="lld-split-stations" [viewSelection]="viewSelection"></app-nx-lld-view-stations>
+  <mat-tab-group class="lld-split-tabs" animationDuration="0ms">
+    <mat-tab label="View">
+      <ng-template matTabContent>
+        <app-nx-lld-view-details [viewSelection]="viewSelection" [hasPermission]="hasPermission"></app-nx-lld-view-details>
+      </ng-template>
+    </mat-tab>
+    <mat-tab label="Groups">
+      <ng-template matTabContent>
+        <app-nx-lld-groups [viewSelection]="viewSelection" [hasPermission]="hasPermission"></app-nx-lld-groups>
+      </ng-template>
+    </mat-tab>
+    <mat-tab label="Sub-groups">
+      <ng-template matTabContent>
+        <app-nx-lld-subgroups [viewSelection]="viewSelection" [hasPermission]="hasPermission"></app-nx-lld-subgroups>
+      </ng-template>
+    </mat-tab>
+  </mat-tab-group>
+</div>

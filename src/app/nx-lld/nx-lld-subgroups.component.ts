@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, Input, NgZone, OnChanges, OnDestroy, SimpleChanges } from "@angular/core";
 import { MatDialog } from "@angular/material/dialog";
-import { asapScheduler, from, Observable, of, Subject, Subscription } from "rxjs";
-import { catchError, concatMap, finalize, observeOn, switchMap } from "rxjs/operators";
+import { asapScheduler, concat, from, Observable, of, Subject, Subscription } from "rxjs";
+import { catchError, concatMap, finalize, map, observeOn, switchMap } from "rxjs/operators";
 import { groupTypeId, LldGroupTypeOption, LldGroupWithSubGroups, LldSeries, LldSeriesSubGroup } from "./model/nx-lld.model";
 import { apiErrorMessage, LldViewSelection, NxLldService, selectedViewId } from "./services/nx-lld.service";
 import { LldSeriesSubGroupDialogData, NxLldSeriesSubGroupDialogComponent } from "./nx-lld-series-subgroup-dialog.component";
@@ -10,6 +10,13 @@ import { LldConfirmDialogData, NxLldConfirmDialogComponent } from "./nx-lld-conf
 // The Group dropdown's "All" — 0 like GetLDGroupDetails' GID 0. Not null:
 // mat-select treats a null option as "no selection" and shows it empty.
 export const LLD_ALL_GROUPS = 0;
+
+// What a view's load brings, step by step: its groups (GetLDGroupDetails),
+// then each group's sub-groups (GetLDSubGroupDetails?GID=), then done.
+type LldSubGroupsLoad =
+  | { kind: "groups"; groups: LldGroupWithSubGroups[] }
+  | { kind: "subGroups"; groupId: number; subGroups: LldSeriesSubGroup[] }
+  | { kind: "done" };
 
 // A sub-group row with the group it belongs to and its series.
 interface LldSubGroupRow {
@@ -72,9 +79,9 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
     this.subscriptions.add(
       this.groupsRequest$
         .pipe(
-          switchMap((viewId: number | null): Observable<LldGroupWithSubGroups[]> => {
+          switchMap((viewId: number | null): Observable<LldSubGroupsLoad> => {
             if (viewId == null) {
-              return of([]);
+              return from<LldSubGroupsLoad[]>([{ kind: "groups", groups: [] }, { kind: "done" }]);
             }
             this.loading = true;
             return this.lldService.getGroups(viewId, this.token).pipe(
@@ -82,11 +89,12 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
                 console.error("[LLD] GetGroups failed:", apiErrorMessage(err), err);
                 return of<LldGroupWithSubGroups[]>([]);
               }),
+              switchMap(groups => this.loadSubGroups(groups)),
               finalize(() => this.refresh(() => (this.loading = false)))
             );
           })
         )
-        .subscribe(groups => this.refresh(() => this.setGroups(groups)))
+        .subscribe(load => this.refresh(() => this.applyLoad(load)))
     );
   }
 
@@ -135,9 +143,23 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
     this.openDialog(this.selectedGroup?.id ?? null);
   }
 
+  // The sub-group's details first (GetLDSubGroupDetails with GID + SGID),
+  // then the popup — with the row's own group (under All the dropdown
+  // doesn't name it).
   editSubGroup(row: LldSubGroupRow): void {
-    // The row's own group — under All the dropdown doesn't name it.
-    this.openDialog(row.group.id ?? null, row.subGroup);
+    const groupId = row.group.id;
+    const id = row.subGroup.id;
+    if (!this.hasPermission || this.busy || groupId == null || id == null) {
+      return;
+    }
+    this.refresh(() => (this.busy = true));
+    this.lldService
+      .getSeriesSubGroup(groupId, id, this.token)
+      .pipe(finalize(() => this.refresh(() => (this.busy = false))))
+      .subscribe({
+        next: subGroup => this.refresh(() => this.openDialog(groupId, subGroup)),
+        error: (err: unknown) => console.error("[LLD] GetLDSubGroupDetails failed:", apiErrorMessage(err), err)
+      });
   }
 
   deleteSubGroup(row: LldSubGroupRow): void {
@@ -224,6 +246,44 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
   }
   private seriesLoad = Subscription.EMPTY;
 
+  // The groups, then each one's sub-groups — one call at a time (the
+  // host's HTTP service cancels parallel calls with the same token). A
+  // group whose call fails just shows none.
+  private loadSubGroups(groups: LldGroupWithSubGroups[]): Observable<LldSubGroupsLoad> {
+    const perGroup = from(groups.filter(g => g.id != null)).pipe(
+      concatMap(group =>
+        this.lldService.getSeriesSubGroups(group.id!, this.token).pipe(
+          catchError((err: unknown) => {
+            console.error(`[LLD] GetLDSubGroupDetails (GID ${group.id}) failed:`, apiErrorMessage(err), err);
+            return of<LldSeriesSubGroup[]>([]);
+          }),
+          map((subGroups): LldSubGroupsLoad => ({ kind: "subGroups", groupId: group.id!, subGroups }))
+        )
+      )
+    );
+    return concat(
+      of<LldSubGroupsLoad>({ kind: "groups", groups: groups.map(g => ({ ...g, seriesSubGroups: [] })) }),
+      perGroup,
+      of<LldSubGroupsLoad>({ kind: "done" })
+    );
+  }
+
+  // Rows fill in group by group; the series names load once all are in
+  // (after, not alongside — see loadSeries()).
+  private applyLoad(load: LldSubGroupsLoad): void {
+    if (load.kind === "groups") {
+      this.setGroups(load.groups);
+    } else if (load.kind === "subGroups") {
+      const group = this.groups.find(g => g.id === load.groupId);
+      if (group) {
+        group.seriesSubGroups = load.subGroups;
+        this.updateRows();
+      }
+    } else {
+      this.loadSeries();
+    }
+  }
+
   // Keeps the pick (All included) when it's still there, else All.
   private setGroups(groups: LldGroupWithSubGroups[]): void {
     this.groups = groups;
@@ -231,7 +291,6 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
       this.selectedGroupId = LLD_ALL_GROUPS;
     }
     this.updateRows();
-    this.loadSeries();
   }
 
   // All: every group's sub-groups, group by group; else the picked group's.
@@ -243,11 +302,23 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
           group.seriesSubGroups.map(subGroup => ({
             subGroup,
             group,
-            series: subGroup.seriesId == null ? null : this.seriesById.get(subGroup.seriesId) ?? { id: subGroup.seriesId, name: String(subGroup.seriesId), color: "" }
+            series: this.seriesOf(subGroup)
           }))
         ),
       []
     );
+  }
+
+  // By id, or by name when GetLDSubGroupDetails sends the Series as one.
+  private seriesOf(subGroup: LldSeriesSubGroup): LldSeries | null {
+    if (subGroup.seriesId != null) {
+      return this.seriesById.get(subGroup.seriesId) ?? { id: subGroup.seriesId, name: String(subGroup.seriesId), color: "" };
+    }
+    const name = subGroup.seriesName?.trim().toLowerCase();
+    if (!name) {
+      return null;
+    }
+    return [...this.seriesById.values()].find(s => s.name.trim().toLowerCase() === name) ?? { id: 0, name: subGroup.seriesName!, color: "" };
   }
 
   private reload(): void {

@@ -335,6 +335,7 @@
 
   .nx-lld-dialog-section-title {
     min-width: 96px;
+    white-space: nowrap;
   }
 }
 .nx-lld-dialog-role {
@@ -397,4 +398,45 @@
   align-items: center;
   font-size: 13px;
   color: #374151;
+}
+// Under Equipment while its details load.
+.nx-lld-dialog-waiting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 12px;
+  padding: 14px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 13px;
+}
+.nx-lld-dialog-spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #cbd5e1;
+  border-top-color: #1d4ed8;
+  border-radius: 50%;
+  animation: nx-lld-dialog-spin 0.8s linear infinite;
+}
+@keyframes nx-lld-dialog-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+// A typed value not yet saved with its inline save — beside the title,
+// never inside the field (a hint there crowds it in some themes).
+.nx-lld-dialog-unsaved {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #fef3c7;
+  color: #b45309;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  vertical-align: 1px;
 }

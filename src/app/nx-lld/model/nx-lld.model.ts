@@ -246,8 +246,9 @@ export interface LldEquipment {
 }
 
 // ------------------------------------------------- sub-groups (split tab)
-// What the Sub-groups tab's popup saves (UC-06) — SaveLDSubGroup (see
-// toSubGroupRequest()). TODO(host): no list API yet — the mock stores these.
+// What the Sub-groups tab lists (GetLDSubGroupDetails, see
+// toSeriesSubGroup()) and its popup saves (SaveLDSubGroup, see
+// toSubGroupRequest()).
 export interface LldSeriesSubGroup {
   id?: number | null;
   groupId: number;
@@ -267,6 +268,42 @@ export interface LldSeriesSubGroup {
   // GetLDSeries' Id — picked (Manual) or the telemetry's (Auto).
   seriesId: number | null;
   seriesAuto: boolean;
+  // GetLDSubGroupDetails' Series when it comes as a name, not an id.
+  seriesName?: string | null;
+}
+
+// A GetLDSubGroupDetails row.
+export interface LldSubGroupResponse {
+  SubGroupID: number;
+  SubGroupName: string | null;
+  GroupID: number;
+  Equipment: string | null;
+  Service: string | null;
+  Mode: string | null;
+  Capacity: number | null;
+  Series: number | string | null;
+  IsDeleted: boolean;
+  EquipmentId: number | null;
+}
+
+// The response carries no CapacityEquipmentMapId: the popup picks the
+// Capacity Type again by Service (the ServiceType), else the first.
+export function toSeriesSubGroup(row: LldSubGroupResponse): LldSeriesSubGroup {
+  const series = row.Series;
+  const seriesId = typeof series === "number" ? series : series != null && series !== "" && !isNaN(Number(series)) ? Number(series) : null;
+  return {
+    id: row.SubGroupID,
+    groupId: row.GroupID,
+    equipmentId: row.EquipmentId ?? null,
+    equipmentName: row.Equipment ?? "",
+    capacityEquipmentMapId: null,
+    serviceType: row.Service || null,
+    capacity: row.Capacity ?? null,
+    isDeleted: !!row.IsDeleted,
+    seriesId,
+    seriesAuto: false,
+    seriesName: seriesId == null && typeof series === "string" ? series : null
+  };
 }
 
 // SaveLDSubGroup's input (LDSubGroup) — add (subGroupID 0), edit AND delete

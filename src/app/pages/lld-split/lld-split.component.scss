@@ -17,7 +17,9 @@
   position: absolute;
   top: 0;
   right: 16px;
-  z-index: 1;
+  // Above the tab header's label strip — it spans the full width with
+  // z-index 1 and, coming later, would take the hover (no "+N" tooltip).
+  z-index: 2;
   max-width: 55%;
   height: 48px;
 }

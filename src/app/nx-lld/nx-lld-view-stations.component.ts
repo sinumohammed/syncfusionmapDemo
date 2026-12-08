@@ -4,8 +4,8 @@ import { catchError, filter, switchMap } from "rxjs/operators";
 import { LldView } from "./model/nx-lld.model";
 import { apiErrorMessage, LldViewSelection, NxLldService, selectedViewId } from "./services/nx-lld.service";
 
-// How many station chips fit before "+N" (all of them in its tooltip).
-const LLD_STATIONS_SHOWN = 3;
+// How many station chips fit before "+N" (the rest in its tooltip).
+const LLD_STATIONS_SHOWN = 2;
 
 // The picked view's stations, compact, for the right end of the tab header
 // — seen from every tab. Loads the view's details itself (GetLDViewDetails,
@@ -13,10 +13,17 @@ const LLD_STATIONS_SHOWN = 3;
 @Component({
   selector: "app-nx-lld-view-stations",
   template: `
-    <span class="nx-lld-stations" *ngIf="stations.length" [matTooltip]="stations.join(', ')">
+    <span class="nx-lld-stations" *ngIf="stations.length">
       <span class="nx-lld-stations-label">Stations</span>
-      <span class="nx-lld-stations-chip" *ngFor="let s of shown">{{ s }}</span>
-      <span class="nx-lld-stations-chip nx-lld-stations-more" *ngIf="stations.length > shown.length">+{{ stations.length - shown.length }}</span>
+      <span class="nx-lld-stations-chip" *ngFor="let s of shown" [title]="s">{{ s }}</span>
+      <span
+        class="nx-lld-stations-chip nx-lld-stations-more"
+        *ngIf="hidden.length"
+        [matTooltip]="hidden.join(', ')"
+        matTooltipPosition="below"
+        tabindex="0"
+        >+{{ hidden.length }}</span
+      >
     </span>
   `,
   styles: [
@@ -49,8 +56,15 @@ const LLD_STATIONS_SHOWN = 3;
         text-overflow: ellipsis;
       }
       .nx-lld-stations-more {
+        overflow: visible;
         background: #e5e7eb;
         color: #374151;
+        cursor: help;
+      }
+      .nx-lld-stations-more:hover,
+      .nx-lld-stations-more:focus {
+        outline: none;
+        background: #d1d5db;
       }
     `
   ]
@@ -94,6 +108,11 @@ export class NxLldViewStationsComponent implements OnChanges, OnDestroy {
 
   get shown(): string[] {
     return this.stations.slice(0, LLD_STATIONS_SHOWN);
+  }
+
+  // The rest — behind "+N", listed in its tooltip.
+  get hidden(): string[] {
+    return this.stations.slice(LLD_STATIONS_SHOWN);
   }
 
   ngOnChanges(changes: SimpleChanges): void {

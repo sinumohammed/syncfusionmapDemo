@@ -22,6 +22,11 @@
       <mat-hint *ngIf="!group">Pick a group first</mat-hint>
       <mat-error *ngIf="form.get('equipmentId')?.hasError('required')">Equipment is required</mat-error>
     </mat-form-field>
+    <!-- The equipment's details are on their way (GetEquipmentDetails). -->
+    <div class="nx-lld-dialog-waiting" *ngIf="hasEquipment && detailsLoading" role="status" aria-live="polite">
+      <span class="nx-lld-dialog-spinner"></span>
+      Loading equipment details…
+    </div>
     <div class="nx-lld-dialog-field-error" *ngIf="listsError">Failed to load the group's lists: {{ listsError }}</div>
     <div class="nx-lld-dialog-field-error" *ngIf="detailsError">Failed to load the equipment's details: {{ detailsError }}</div>
 
@@ -29,7 +34,10 @@
       <!-- Service Role: its own inline save (IsPrimary through the role row's paths). -->
       <section class="nx-lld-dialog-section nx-lld-dialog-section--compact" *ngIf="details.serviceRole as role">
         <div class="nx-lld-dialog-inline-row">
-          <span class="nx-lld-dialog-section-title">Service Role</span>
+          <span class="nx-lld-dialog-section-title">
+            Service Role
+            <span class="nx-lld-dialog-unsaved" *ngIf="roleChanged">Unsaved</span>
+          </span>
           <mat-radio-group formControlName="isPrimary" class="nx-lld-dialog-role">
             <mat-radio-button [value]="true" color="primary">Primary</mat-radio-button>
             <mat-radio-button [value]="false" color="primary">Standby</mat-radio-button>
@@ -55,7 +63,10 @@
 
       <!-- Capacity: Capacity Type picks the row; the value has its own inline save through that row's paths. -->
       <section class="nx-lld-dialog-section nx-lld-dialog-section--compact" *ngIf="details.services.length">
-        <span class="nx-lld-dialog-section-title">Capacity</span>
+        <span class="nx-lld-dialog-section-title">
+          Capacity
+          <span class="nx-lld-dialog-unsaved" *ngIf="capacityChanged">Unsaved</span>
+        </span>
         <div class="nx-lld-dialog-capacity">
           <mat-form-field appearance="outline" class="nx-lld-dialog-capacity-type">
             <mat-label>Capacity Type</mat-label>
@@ -66,7 +77,6 @@
           <mat-form-field appearance="outline">
             <mat-label>Capacity</mat-label>
             <input matInput type="number" min="0" formControlName="capacity" />
-            <mat-hint *ngIf="capacityChanged">Not saved yet</mat-hint>
           </mat-form-field>
           <button
             mat-icon-button

@@ -10,6 +10,7 @@ import {
   LldCapacitySave,
   LldEquipmentAttributeResponse,
   LldServiceRoleSave,
+  LldSubGroupResponse,
   LldEquipmentDetails,
   LldEquipmentResponse,
   LldGroup,
@@ -32,6 +33,7 @@ import {
   parseUnits,
   toGroupTypeOptions,
   toEquipmentDetails,
+  toSeriesSubGroup,
   toSubGroupRequest,
   toLdData
 } from "../model/nx-lld.model";
@@ -65,6 +67,9 @@ export const LLD_EQUIPMENTS_URL = "LimitDiagram/GetEquipmentByGroupId";
 export const LLD_EQUIPMENT_DETAILS_URL = "api/LimitDiagram/GetEquipmentDetails";
 // A group type's series (see getSeries()).
 export const LLD_SERIES_URL = "LimitDiagram/GetLDSeries";
+// The split Sub-groups tab's list: a group's sub-groups (GID), or one of
+// them (GID + SGID) — see getSeriesSubGroups() / getSeriesSubGroup().
+export const LLD_SUBGROUP_DETAILS_URL = "LimitDiagram/GetLDSubGroupDetails";
 // The split Sub-groups tab's save: add (subGroupID 0), edit AND delete
 // (isDeleted true), same URL (see toSubGroupRequest()).
 export const LLD_SAVE_SERIES_SUBGROUP_URL = "LimitDiagram/SaveLDSubGroup";
@@ -776,6 +781,44 @@ export class NxLldService {
   }
 
   // ------------------------------------------- sub-groups (split tab)
+  // A group's sub-groups: GetLDSubGroupDetails?GID=4 (SGID left out), the
+  // body empty. Deleted ones are left out.
+  getSeriesSubGroups(groupId: number, token: string): Observable<LldSeriesSubGroup[]> {
+    if (USE_MOCK) {
+      return this.mock(() => this.store.seriesSubGroups.filter(s => s.groupId === groupId && !s.isDeleted).map(s => ({ ...s })));
+    }
+    return this.post<LldApiResult<LldSubGroupResponse[] | null>>(`${LLD_SUBGROUP_DETAILS_URL}?GID=${encodeURIComponent(groupId)}`, null, token).pipe(
+      map(result => (unwrapResult(result) ?? []).map(toSeriesSubGroup).filter(s => !s.isDeleted))
+    );
+  }
+
+  // One sub-group — GetLDSubGroupDetails?GID=4&SGID=1. What Edit opens the
+  // popup with.
+  getSeriesSubGroup(groupId: number, subGroupId: number, token: string): Observable<LldSeriesSubGroup> {
+    if (USE_MOCK) {
+      return this.mockReady$.pipe(
+        delay(MOCK_LATENCY_MS),
+        mergeMap(() => {
+          const found = this.store.seriesSubGroups.find(s => s.id === subGroupId && s.groupId === groupId && !s.isDeleted);
+          return found ? of({ ...found }) : mockError(404, `Sub-group ${subGroupId} not found`);
+        })
+      );
+    }
+    return this.post<LldApiResult<LldSubGroupResponse[] | null>>(
+      `${LLD_SUBGROUP_DETAILS_URL}?GID=${encodeURIComponent(groupId)}&SGID=${encodeURIComponent(subGroupId)}`,
+      null,
+      token
+    ).pipe(
+      map(result => {
+        const row = (unwrapResult(result) ?? [])[0];
+        if (!row) {
+          throw new Error(`Sub-group ${subGroupId} not found`);
+        }
+        return toSeriesSubGroup(row);
+      })
+    );
+  }
+
   // SaveLDSubGroup. Returns the saved sub-group, with its server id when
   // the API reports one (ID).
   saveSeriesSubGroup(subGroup: LldSeriesSubGroup, token: string): Observable<LldSeriesSubGroup> {

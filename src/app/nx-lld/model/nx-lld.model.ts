@@ -365,7 +365,10 @@ export interface LldAttributeValueResponse {
 export interface LldEquipmentAttributeResponse {
   ElementVersionId: number;
   CapacityEquipmentMapId: number;
-  ServiceType: string | null;
+  // The Capacity Type ("GROSS", "OIL" …); null on the role / status rows.
+  CapacityType?: string | null;
+  // Its earlier name — still read in case an older API answers.
+  ServiceType?: string | null;
   ElementPath: string;
   AttributePath: string;
   HasHistorianData: boolean;
@@ -391,10 +394,10 @@ export interface LldEquipmentAttribute {
 // GetEquipmentDetails sorted by what each row is — by the row's own
 // attribute, NOT by which readings it carries (the service rows carry
 // Status and ServiceRole too):
-// - services: rows with a ServiceType (GROSS, GAS …) — the Service
+// - services: rows with a CapacityType (GROSS, OIL …) — the Capacity Type
 //   dropdown; each one's Capacity is written through its own paths.
-// - serviceRole: no ServiceType, AttributePath "|SERVICE_ROLE".
-// - status: no ServiceType, AttributePath "|Status" — read-only.
+// - serviceRole: no CapacityType, AttributePath "|SERVICE_ROLE".
+// - status: no CapacityType, AttributePath "|Status" — read-only.
 export interface LldEquipmentDetails {
   services: LldEquipmentAttribute[];
   serviceRole: LldEquipmentAttribute | null;
@@ -434,7 +437,7 @@ function toEquipmentAttribute(row: LldEquipmentAttributeResponse): LldEquipmentA
   return {
     elementVersionId: row.ElementVersionId,
     mapId: row.CapacityEquipmentMapId,
-    serviceType: row.ServiceType || null,
+    serviceType: row.CapacityType || row.ServiceType || null,
     elementPath: row.ElementPath ?? "",
     attributePath: row.AttributePath ?? "",
     capacity: capacity == null || capacity === "" || isNaN(Number(capacity)) ? null : Number(capacity),

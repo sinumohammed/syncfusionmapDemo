@@ -3,7 +3,7 @@
     {
       "ElementVersionId": 476317,
       "CapacityEquipmentMapId": 9,
-      "ServiceType": "GROSS",
+      "CapacityType": "GROSS",
       "ElementPath": ".\\CAPACITY",
       "AttributePath": "|ESTIMATE_LIQUID_CAPACITY",
       "HasHistorianData": true,
@@ -56,7 +56,7 @@
     {
       "ElementVersionId": 476317,
       "CapacityEquipmentMapId": 10,
-      "ServiceType": "GAS",
+      "CapacityType": "GAS",
       "ElementPath": ".\\CAPACITY",
       "AttributePath": "|ESTIMATE_GAS_CAPACITY",
       "HasHistorianData": true,
@@ -109,7 +109,7 @@
     {
       "ElementVersionId": 476317,
       "CapacityEquipmentMapId": 11,
-      "ServiceType": null,
+      "CapacityType": null,
       "ElementPath": ".\\Capacity",
       "AttributePath": "|SERVICE_ROLE",
       "HasHistorianData": false,
@@ -134,7 +134,7 @@
     {
       "ElementVersionId": 476316,
       "CapacityEquipmentMapId": 12,
-      "ServiceType": null,
+      "CapacityType": null,
       "ElementPath": ".",
       "AttributePath": "|Status",
       "HasHistorianData": false,

@@ -186,3 +186,36 @@
     opacity: 0.14;
   }
 }
+// Sub-groups table: Service Role badge.
+.nx-lld-role {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #e0e7ff;
+  color: #3730a3;
+  font-size: 12px;
+  font-weight: 600;
+}
+.nx-lld-role--standby {
+  background: #fef3c7;
+  color: #b45309;
+}
+// Numbers right-aligned, digits lined up.
+.nx-lld-num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+// Sub-groups table: Visible (eye) / Hidden (crossed eye).
+.nx-lld-table-center {
+  text-align: center;
+}
+.nx-lld-visible-icon {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  fill: #2563eb;
+}
+.nx-lld-visible-icon--off {
+  fill: #9ca3af;
+}

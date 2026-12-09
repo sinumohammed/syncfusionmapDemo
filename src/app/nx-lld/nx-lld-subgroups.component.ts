@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, Input, NgZone, OnChanges, OnDestroy, Simp
 import { MatDialog } from "@angular/material/dialog";
 import { asapScheduler, concat, from, Observable, of, Subject, Subscription } from "rxjs";
 import { catchError, concatMap, finalize, map, observeOn, switchMap } from "rxjs/operators";
-import { groupTypeId, LldGroupTypeOption, LldGroupWithSubGroups, LldSeries, LldSeriesSubGroup } from "./model/nx-lld.model";
+import { groupTypeId, LldGroupTypeOption, LldGroupWithSubGroups, LldSeries, LldSeriesSubGroup, toStatusSeries } from "./model/nx-lld.model";
 import { apiErrorMessage, LldViewSelection, NxLldService, selectedViewId } from "./services/nx-lld.service";
 import { LldSeriesSubGroupDialogData, NxLldSeriesSubGroupDialogComponent } from "./nx-lld-series-subgroup-dialog.component";
 import { LldConfirmDialogData, NxLldConfirmDialogComponent } from "./nx-lld-confirm-dialog.component";
@@ -296,29 +296,20 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
   // All: every group's sub-groups, group by group; else the picked group's.
   private updateRows(): void {
     const groups = this.selectedGroupId === LLD_ALL_GROUPS ? this.groups : this.groups.filter(g => g.id === this.selectedGroupId);
+    // Every type's series met so far — the status shows as Available /
+    // Unavailable in its colour (the names match across types).
+    const allSeries = [...this.seriesById.values()];
     this.rows = groups.reduce<LldSubGroupRow[]>(
       (rows, group) =>
         rows.concat(
           group.seriesSubGroups.map(subGroup => ({
             subGroup,
             group,
-            series: this.seriesOf(subGroup)
+            series: toStatusSeries(subGroup.status, allSeries)
           }))
         ),
       []
     );
-  }
-
-  // By id, or by name when GetLDSubGroupDetails sends the Series as one.
-  private seriesOf(subGroup: LldSeriesSubGroup): LldSeries | null {
-    if (subGroup.seriesId != null) {
-      return this.seriesById.get(subGroup.seriesId) ?? { id: subGroup.seriesId, name: String(subGroup.seriesId), color: "" };
-    }
-    const name = subGroup.seriesName?.trim().toLowerCase();
-    if (!name) {
-      return null;
-    }
-    return [...this.seriesById.values()].find(s => s.name.trim().toLowerCase() === name) ?? { id: 0, name: subGroup.seriesName!, color: "" };
   }
 
   private reload(): void {

@@ -11,7 +11,8 @@ import {
   LldGroup,
   LldGroupTypeOption,
   LldSeries,
-  LldSeriesSubGroup
+  LldSeriesSubGroup,
+  toStatusSeries
 } from "./model/nx-lld.model";
 import { apiErrorMessage, NxLldService } from "./services/nx-lld.service";
 
@@ -93,7 +94,8 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
       isPrimary: [null],
       // The Capacity Type: its row's CapacityEquipmentMapId.
       capacityMapId: [sub?.capacityEquipmentMapId ?? null],
-      capacity: [null]
+      capacity: [null],
+      isVisible: [sub?.isVisible ?? true]
     });
     this.subscriptions.add(this.form.valueChanges.subscribe(() => (this.saveError = "")));
     // A new group: its equipment and series replace the old picks.
@@ -178,22 +180,9 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     return this.details?.status?.status ?? this.service?.status ?? null;
   }
 
-  // The status as its series: true -> "Available", false -> "Unavailable"
-  // (by name, from the group type's series, for the colour).
+  // The status as its series (Available / Unavailable).
   get statusSeries(): LldSeries | null {
-    const status = this.status;
-    if (status === null) {
-      return null;
-    }
-    const name = status ? "available" : "unavailable";
-    const key = (value: string) => value.toLowerCase().replace(/\s+/g, "");
-    return (
-      this.series.find(s => key(s.name) === name) ?? {
-        id: 0,
-        name: status ? "Available" : "Unavailable",
-        color: status ? "#28A745" : "#DC3545"
-      }
-    );
+    return toStatusSeries(this.status, this.series);
   }
 
   // Typed but not saved with the inline save yet.
@@ -255,10 +244,11 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
       serviceType: this.service?.serviceType ?? null,
       // What's saved for it (the inline save), not a typed value.
       capacity: this.service?.capacity ?? null,
-      isVisible: sub?.isVisible ?? true,
-      // Set elsewhere — kept as saved.
-      seriesId: sub?.seriesId ?? null,
-      seriesAuto: sub?.seriesAuto ?? false
+      isVisible: !!value.isVisible,
+      // Not sent (SaveLDSubGroup doesn't take them) — the row shows them
+      // until the list reloads.
+      isPrimary: this.details?.serviceRole?.isPrimary ?? sub?.isPrimary ?? null,
+      status: this.status ?? sub?.status ?? null
     };
     this.saving = true;
     this.saveError = "";

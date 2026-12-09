@@ -265,45 +265,66 @@ export interface LldSeriesSubGroup {
   isVisible?: boolean;
   // Set only by Delete (a SaveLDSubGroup with isDeleted true).
   isDeleted?: boolean;
-  // GetLDSeries' Id — picked (Manual) or the telemetry's (Auto).
-  seriesId: number | null;
-  seriesAuto: boolean;
-  // GetLDSubGroupDetails' Series when it comes as a name, not an id.
-  seriesName?: string | null;
+  // GetLDSubGroupDetails' ServiceRole: true = Primary, false = Standby.
+  isPrimary?: boolean | null;
+  // GetLDSubGroupDetails' Status: true = running (shown as the Available
+  // series), false = not (Unavailable) — see toStatusSeries().
+  status?: boolean | null;
+  startYear?: number | null;
+  isFLD?: boolean;
 }
 
 // A GetLDSubGroupDetails row.
 export interface LldSubGroupResponse {
   SubGroupID: number;
-  SubGroupName: string | null;
   GroupID: number;
   Equipment: string | null;
-  Service: string | null;
-  Mode: string | null;
-  Capacity: number | null;
-  Series: number | string | null;
   IsDeleted: boolean;
   EquipmentId: number | null;
+  CapacityEquipmentMapId: number | null;
+  CapacityType: string | null;
+  Capacity: number | null;
+  ServiceRole: boolean | null;
+  StartYear: number | null;
+  IsVisible: boolean | null;
+  Status: boolean | null;
+  IsFLD: boolean | null;
 }
 
-// The response carries no CapacityEquipmentMapId: the popup picks the
-// Capacity Type again by Service (the ServiceType), else the first.
 export function toSeriesSubGroup(row: LldSubGroupResponse): LldSeriesSubGroup {
-  const series = row.Series;
-  const seriesId = typeof series === "number" ? series : series != null && series !== "" && !isNaN(Number(series)) ? Number(series) : null;
   return {
     id: row.SubGroupID,
     groupId: row.GroupID,
     equipmentId: row.EquipmentId ?? null,
     equipmentName: row.Equipment ?? "",
-    capacityEquipmentMapId: null,
-    serviceType: row.Service || null,
+    capacityEquipmentMapId: row.CapacityEquipmentMapId ?? null,
+    serviceType: row.CapacityType || null,
     capacity: row.Capacity ?? null,
+    isVisible: row.IsVisible ?? true,
     isDeleted: !!row.IsDeleted,
-    seriesId,
-    seriesAuto: false,
-    seriesName: seriesId == null && typeof series === "string" ? series : null
+    isPrimary: row.ServiceRole ?? null,
+    status: row.Status ?? null,
+    startYear: row.StartYear ?? null,
+    isFLD: !!row.IsFLD
   };
+}
+
+// A status as its series: true -> "Available", false -> "Unavailable",
+// matched by name in the group type's series (GetLDSeries) for the
+// colour; green / red when they aren't loaded. null -> none.
+export function toStatusSeries(status: boolean | null | undefined, series: LldSeries[]): LldSeries | null {
+  if (status == null) {
+    return null;
+  }
+  const name = status ? "available" : "unavailable";
+  const key = (value: string) => value.toLowerCase().replace(/\s+/g, "");
+  return (
+    series.find(s => key(s.name) === name) ?? {
+      id: 0,
+      name: status ? "Available" : "Unavailable",
+      color: status ? "#28A745" : "#DC3545"
+    }
+  );
 }
 
 // SaveLDSubGroup's input (LDSubGroup) — add (subGroupID 0), edit AND delete

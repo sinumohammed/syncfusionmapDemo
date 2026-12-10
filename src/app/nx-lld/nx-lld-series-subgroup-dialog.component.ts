@@ -11,7 +11,9 @@ import {
   LldGroup,
   LldGroupTypeOption,
   LldSeries,
+  LldAttributeSave,
   LldSeriesSubGroup,
+  toSmartAttribute,
   toStatusSeries
 } from "./model/nx-lld.model";
 import { apiErrorMessage, NxLldService } from "./services/nx-lld.service";
@@ -199,15 +201,14 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
       return;
     }
     if (service && this.capacityChanged) {
-      this.runInlineSave(
-        "capacity",
-        this.lldService.saveCapacity(
-          this.form.get("equipmentId")!.value,
-          { ElementVersionId: service.elementVersionId, ElementPath: service.elementPath, AttributePath: service.attributePath, Capacity: value },
-          this.data.token
-        ),
-        () => (service.capacity = value)
-      );
+      const save = this.attributeSave(service, value);
+      if (save) {
+        // Every Capacity Type reading the same attribute shows the new value.
+        const attributeId = service.dataKey?.AttributeID;
+        this.runInlineSave("capacity", this.lldService.saveCapacity(this.form.get("equipmentId")!.value, save, this.data.token), () =>
+          this.details?.services.filter(s => s === service || s.dataKey?.AttributeID === attributeId).forEach(s => (s.capacity = value))
+        );
+      }
     }
   }
 
@@ -216,15 +217,10 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     const role = this.details?.serviceRole;
     const value = this.form.get("isPrimary")!.value as boolean | null;
     if (role && value != null && this.roleChanged) {
-      this.runInlineSave(
-        "role",
-        this.lldService.saveServiceRole(
-          this.form.get("equipmentId")!.value,
-          { ElementVersionId: role.elementVersionId, ElementPath: role.elementPath, AttributePath: role.attributePath, IsPrimary: value },
-          this.data.token
-        ),
-        () => (role.isPrimary = value)
-      );
+      const save = this.attributeSave(role, value);
+      if (save) {
+        this.runInlineSave("role", this.lldService.saveServiceRole(this.form.get("equipmentId")!.value, save, this.data.token), () => (role.isPrimary = value));
+      }
     }
   }
 
@@ -324,6 +320,16 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     this.detailsError = "";
     this.inlineError = "";
     this.form.patchValue({ isPrimary: null, capacityMapId: null, capacity: null }, { emitEvent: false });
+  }
+
+  // The row's DataKey and its smart attribute with the new value — null
+  // (and a message) when the API sent the row without a DataKey.
+  private attributeSave(row: LldEquipmentAttribute, value: number | boolean): LldAttributeSave | null {
+    if (!row.dataKey) {
+      this.inlineError = "Can't save: the equipment's details have no DataKey for this value.";
+      return null;
+    }
+    return { DataKeys: [row.dataKey], SmartAttributes: [toSmartAttribute(row.dataKey, value)] };
   }
 
   // One inline save at a time; the row takes the value once it's saved.

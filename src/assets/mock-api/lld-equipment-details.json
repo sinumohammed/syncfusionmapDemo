@@ -51,6 +51,25 @@
         "MessageString": null,
         "AdditionalInfo": null,
         "Origin": null
+      },
+      "DataKey": {
+        "ComponentID": 0,
+        "DataComponentID": -100,
+        "InputAttributeID": 7647001,
+        "AttributeDataKey": "1_7647001_0_0",
+        "ChildElementVersionID": 476316,
+        "ChildElementPath": ".",
+        "QueryID": 46020,
+        "ElementTypeID": 5255,
+        "AttributeTemplateName": "ESTIMATE_LIQUID_CAPACITY",
+        "ElementVersionID": 476317,
+        "ElementName": "CAPACITY",
+        "RootElementName": "V-0508",
+        "RootElementVersionID": 476316,
+        "AttributeID": 7647001,
+        "ValueTypeID": 14,
+        "ElementPath": ".\\CAPACITY",
+        "AttributePath": "|ESTIMATE_LIQUID_CAPACITY"
       }
     },
     {
@@ -104,6 +123,25 @@
         "MessageString": null,
         "AdditionalInfo": null,
         "Origin": null
+      },
+      "DataKey": {
+        "ComponentID": 0,
+        "DataComponentID": -100,
+        "InputAttributeID": 7647002,
+        "AttributeDataKey": "1_7647002_0_0",
+        "ChildElementVersionID": 476316,
+        "ChildElementPath": ".",
+        "QueryID": 46020,
+        "ElementTypeID": 5255,
+        "AttributeTemplateName": "ESTIMATE_GAS_CAPACITY",
+        "ElementVersionID": 476317,
+        "ElementName": "CAPACITY",
+        "RootElementName": "V-0508",
+        "RootElementVersionID": 476316,
+        "AttributeID": 7647002,
+        "ValueTypeID": 14,
+        "ElementPath": ".\\CAPACITY",
+        "AttributePath": "|ESTIMATE_GAS_CAPACITY"
       }
     },
     {
@@ -129,6 +167,25 @@
         "MessageString": null,
         "AdditionalInfo": null,
         "Origin": null
+      },
+      "DataKey": {
+        "ComponentID": 0,
+        "DataComponentID": -100,
+        "InputAttributeID": 40914833,
+        "AttributeDataKey": "1_40914833_0_0",
+        "ChildElementVersionID": 476316,
+        "ChildElementPath": ".",
+        "QueryID": 46020,
+        "ElementTypeID": 5255,
+        "AttributeTemplateName": "SERVICE_ROLE",
+        "ElementVersionID": 476317,
+        "ElementName": "CAPACITY",
+        "RootElementName": "V-0508",
+        "RootElementVersionID": 476316,
+        "AttributeID": 40914833,
+        "ValueTypeID": 3,
+        "ElementPath": ".\\CAPACITY",
+        "AttributePath": "|SERVICE_ROLE"
       }
     },
     {
@@ -154,7 +211,26 @@
         "AdditionalInfo": "{\"Expression\":\"if badtovalue('[A]','false') == 'OPEN' then 'true' else 'false'\",\"Value\":{\"Value\":true,\"TimeStamp\":\"2026-12-07T08:41:17.6405574+04:00\",\"ValueTypeID\":3,\"IsGood\":true,\"Path\":\".|STATUS\",\"UOMID\":0,\"Precision\":0,\"AttributeID\":0,\"Quality\":0},\"AnalysisAttributeTemplateName\":\"Status\",\"Inputs\":[{\"InputName\":\"A\",\"Value\":{\"Value\":\"OPEN\",\"TimeStamp\":\"2026-12-07T08:28:00.0160064+04:00\",\"ValueTypeID\":18,\"IsGood\":true,\"Path\":\".|STATUS_REFERENCE\",\"UOMID\":0,\"Precision\":0,\"AttributeID\":7647010,\"Quality\":0}}]}",
         "Origin": null
       },
-      "ServiceRole": null
+      "ServiceRole": null,
+      "DataKey": {
+        "ComponentID": 0,
+        "DataComponentID": -100,
+        "InputAttributeID": 7647003,
+        "AttributeDataKey": "1_7647003_0_0",
+        "ChildElementVersionID": 476316,
+        "ChildElementPath": ".",
+        "QueryID": 46020,
+        "ElementTypeID": 5255,
+        "AttributeTemplateName": "Status",
+        "ElementVersionID": 476316,
+        "ElementName": "V-0508",
+        "RootElementName": "V-0508",
+        "RootElementVersionID": 476316,
+        "AttributeID": 7647003,
+        "ValueTypeID": 3,
+        "ElementPath": ".",
+        "AttributePath": "|Status"
+      }
     }
   ],
   "IsValid": true,

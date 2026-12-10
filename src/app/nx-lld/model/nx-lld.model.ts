@@ -375,6 +375,8 @@ export interface LldEquipmentAttributeResponse {
   Capacity: LldAttributeValueResponse | null;
   Status: LldAttributeValueResponse | null;
   ServiceRole: LldAttributeValueResponse | null;
+  // What an inline save passes back (see LldAttributeSave).
+  DataKey?: LldDataKey | null;
 }
 
 export interface LldEquipmentAttribute {
@@ -389,6 +391,8 @@ export interface LldEquipmentAttribute {
   // ServiceRole true = Primary, false = Standby.
   isPrimary: boolean | null;
   timeStamp: string | null;
+  // The row's DataKey, for its inline save; null if the API sent none.
+  dataKey: LldDataKey | null;
 }
 
 // GetEquipmentDetails sorted by what each row is — by the row's own
@@ -404,21 +408,52 @@ export interface LldEquipmentDetails {
   status: LldEquipmentAttribute | null;
 }
 
-// The inline saves: the value written through its row's paths.
-// TODO(host): no API yet — see NxLldService.saveCapacity() / saveServiceRole().
-export interface LldCapacitySave {
-  ElementVersionId: number;
+// A GetEquipmentDetails row's DataKey — passed back as is on an inline
+// save; only these fields are read here (see toSmartAttribute()).
+export interface LldDataKey {
+  AttributeID: number;
+  ElementVersionID: number;
   ElementPath: string;
   AttributePath: string;
-  Capacity: number;
+  ValueTypeID: number;
+  [field: string]: unknown;
 }
 
-export interface LldServiceRoleSave {
-  ElementVersionId: number;
+// The changed value for an inline save, built from the row's DataKey.
+export interface LldSmartAttribute {
+  AttributeTemplatePath: string;
   ElementPath: string;
-  AttributePath: string;
-  // Primary = true, Standby = false.
-  IsPrimary: boolean;
+  ChildElementPath: string;
+  AttributeID: number;
+  RootElementVersionID: number;
+  ValueTypeID: number;
+  Value: string;
+  isChanged: boolean;
+}
+
+// An inline save (capacity / service role): the picked row's DataKey and
+// its smart attribute with the new value.
+// TODO(host): no API yet — see NxLldService.saveCapacity() / saveServiceRole().
+export interface LldAttributeSave {
+  DataKeys: LldDataKey[];
+  SmartAttributes: LldSmartAttribute[];
+}
+
+// DataKey -> smart attribute. ChildElementPath is the DataKey's
+// ElementPath (".\CAPACITY", as in the sample — not its ChildElementPath
+// "."), RootElementVersionID its ElementVersionID (453765). A number keeps
+// one decimal ("4699.0"); a boolean goes as "true" / "false".
+export function toSmartAttribute(dataKey: LldDataKey, value: number | boolean): LldSmartAttribute {
+  return {
+    AttributeTemplatePath: dataKey.AttributePath,
+    ElementPath: dataKey.ElementPath,
+    ChildElementPath: dataKey.ElementPath,
+    AttributeID: dataKey.AttributeID,
+    RootElementVersionID: dataKey.ElementVersionID,
+    ValueTypeID: dataKey.ValueTypeID,
+    Value: typeof value === "number" && Number.isInteger(value) ? value.toFixed(1) : String(value),
+    isChanged: true
+  };
 }
 
 export function toEquipmentDetails(rows: LldEquipmentAttributeResponse[]): LldEquipmentDetails {
@@ -443,7 +478,8 @@ function toEquipmentAttribute(row: LldEquipmentAttributeResponse): LldEquipmentA
     capacity: capacity == null || capacity === "" || isNaN(Number(capacity)) ? null : Number(capacity),
     status: toBoolean(row.Status?.Value),
     isPrimary: toBoolean(row.ServiceRole?.Value),
-    timeStamp: (row.Status ?? row.ServiceRole ?? row.Capacity)?.TimeStamp ?? null
+    timeStamp: (row.Status ?? row.ServiceRole ?? row.Capacity)?.TimeStamp ?? null,
+    dataKey: row.DataKey ?? null
   };
 }
 

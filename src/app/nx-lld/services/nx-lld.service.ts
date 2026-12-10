@@ -7,9 +7,8 @@ import {
   LldApiResult,
   LldApiStatus,
   LldEquipment,
-  LldCapacitySave,
+  LldAttributeSave,
   LldEquipmentAttributeResponse,
-  LldServiceRoleSave,
   LldSubGroupResponse,
   LldEquipmentDetails,
   LldEquipmentResponse,
@@ -592,40 +591,45 @@ export class NxLldService {
     ).pipe(map(result => toEquipmentDetails(unwrapResult(result) ?? [])));
   }
 
-  // Inline save: a Capacity Type's capacity through its row's paths.
-  // TODO(host): no API yet — only logs the payload (and keeps the mock's
-  // copy in step); replace the body with the real call.
-  saveCapacity(equipmentId: number, request: LldCapacitySave, token: string): Observable<unknown> {
-    console.log("[LLD] Save capacity payload", request);
-    return this.mockSaveAttribute(equipmentId, request, row => row.Capacity, request.Capacity);
+  // Inline save: the picked Capacity Type's capacity — its row's DataKey and
+  // smart attribute (see toSmartAttribute()).
+  // TODO(host): no API yet — only logs the two (and keeps the mock's copy in
+  // step); replace the body with the real call.
+  saveCapacity(equipmentId: number, save: LldAttributeSave, token: string): Observable<unknown> {
+    console.log("[LLD] Save capacity — DataKeys", save.DataKeys);
+    console.log("[LLD] Save capacity — SmartAttributes", save.SmartAttributes);
+    return this.mockSaveAttribute(equipmentId, save, row => row.Capacity, Number(save.SmartAttributes[0]?.Value));
   }
 
-  // Inline save: the Service Role (IsPrimary) through its row's paths.
-  // TODO(host): no API yet — only logs the payload, as saveCapacity().
-  saveServiceRole(equipmentId: number, request: LldServiceRoleSave, token: string): Observable<unknown> {
-    console.log("[LLD] Save service role payload", request);
-    return this.mockSaveAttribute(equipmentId, request, row => row.ServiceRole, request.IsPrimary);
+  // Inline save: the Service Role (true = Primary) — the role row's DataKey
+  // and smart attribute. TODO(host): no API yet — only logs, as saveCapacity().
+  saveServiceRole(equipmentId: number, save: LldAttributeSave, token: string): Observable<unknown> {
+    console.log("[LLD] Save service role — DataKeys", save.DataKeys);
+    console.log("[LLD] Save service role — SmartAttributes", save.SmartAttributes);
+    return this.mockSaveAttribute(equipmentId, save, row => row.ServiceRole, save.SmartAttributes[0]?.Value === "true");
   }
 
-  // The mock's copy of the row with these paths takes the value, so it's
-  // there on reopening.
+  // The mock's copy: every row reading the same attribute (AttributeID)
+  // takes the value — Capacity Types sharing one attribute change together,
+  // as on the server.
   private mockSaveAttribute(
     equipmentId: number,
-    paths: { ElementVersionId: number; ElementPath: string; AttributePath: string },
+    save: LldAttributeSave,
     reading: (row: LldEquipmentAttributeResponse) => { Value: unknown } | null,
     value: number | boolean
   ): Observable<unknown> {
-    const same = (a: string, b: string) => (a ?? "").toLowerCase() === (b ?? "").toLowerCase();
+    const attributeId = save.SmartAttributes[0]?.AttributeID;
     return this.mockEquipmentRows(equipmentId).pipe(
       delay(MOCK_LATENCY_MS),
       map(rows => {
-        const row = rows.find(
-          r => r.ElementVersionId === paths.ElementVersionId && same(r.ElementPath, paths.ElementPath) && same(r.AttributePath, paths.AttributePath)
-        );
-        const target = row && reading(row);
-        if (target) {
-          target.Value = value;
-        }
+        rows
+          .filter(r => r.DataKey?.AttributeID === attributeId)
+          .forEach(r => {
+            const target = reading(r);
+            if (target) {
+              target.Value = value;
+            }
+          });
         return true;
       })
     );

@@ -7,7 +7,7 @@ import {
   LldApiResult,
   LldApiStatus,
   LldEquipment,
-  LldAttributeSave,
+  LldSmartAttribute,
   LldEquipmentAttributeResponse,
   LldSubGroupResponse,
   LldEquipmentDetails,
@@ -591,48 +591,29 @@ export class NxLldService {
     ).pipe(map(result => toEquipmentDetails(unwrapResult(result) ?? [])));
   }
 
-  // Inline save: the picked Capacity Type's capacity — its row's DataKey and
-  // smart attribute (see toSmartAttribute()).
-  // TODO(host): no API yet — only logs the two (and keeps the mock's copy in
-  // step); replace the body with the real call.
-  saveCapacity(equipmentId: number, save: LldAttributeSave, token: string): Observable<unknown> {
-    console.log("[LLD] Save capacity — DataKeys", save.DataKeys);
-    console.log("[LLD] Save capacity — SmartAttributes", save.SmartAttributes);
-    return this.mockSaveAttribute(equipmentId, save, row => row.Capacity, Number(save.SmartAttributes[0]?.Value));
-  }
-
-  // Inline save: the Service Role (true = Primary) — the role row's DataKey
-  // and smart attribute. TODO(host): no API yet — only logs, as saveCapacity().
-  saveServiceRole(equipmentId: number, save: LldAttributeSave, token: string): Observable<unknown> {
-    console.log("[LLD] Save service role — DataKeys", save.DataKeys);
-    console.log("[LLD] Save service role — SmartAttributes", save.SmartAttributes);
-    return this.mockSaveAttribute(equipmentId, save, row => row.ServiceRole, save.SmartAttributes[0]?.Value === "true");
-  }
-
-  // The mock's copy: every row reading the same attribute (AttributeID)
-  // takes the value — Capacity Types sharing one attribute change together,
-  // as on the server.
-  private mockSaveAttribute(
-    equipmentId: number,
-    save: LldAttributeSave,
-    reading: (row: LldEquipmentAttributeResponse) => { Value: unknown } | null,
-    value: number | boolean
-  ): Observable<unknown> {
-    const attributeId = save.SmartAttributes[0]?.AttributeID;
-    return this.mockEquipmentRows(equipmentId).pipe(
-      delay(MOCK_LATENCY_MS),
-      map(rows => {
+  // MOCK ONLY — what the stand-in DataStoreService.saveSmartAttributes()
+  // does to the mock: every equipment row reading a saved attribute
+  // (AttributeID) takes the value, and so do the sub-groups listing it
+  // (capacity by CapacityEquipmentMapId, service role by equipment) — so
+  // the reloaded table shows it. TODO(host): delete with the stand-in.
+  mockApplySmartAttributes(smartAttributes: LldSmartAttribute[]): void {
+    smartAttributes.forEach(attribute => {
+      const isRole = (attribute.AttributeTemplatePath ?? "").toUpperCase().endsWith("SERVICE_ROLE");
+      const value = isRole ? attribute.Value === "true" : Number(attribute.Value);
+      this.mockEquipmentDetails.forEach((rows, equipmentId) =>
         rows
-          .filter(r => r.DataKey?.AttributeID === attributeId)
-          .forEach(r => {
-            const target = reading(r);
-            if (target) {
-              target.Value = value;
+          .filter(row => row.DataKey?.AttributeID === attribute.AttributeID)
+          .forEach(row => {
+            const reading = isRole ? row.ServiceRole : row.Capacity;
+            if (reading) {
+              reading.Value = value as never;
             }
-          });
-        return true;
-      })
-    );
+            this.store.seriesSubGroups
+              .filter(sub => sub.equipmentId === equipmentId && (isRole || sub.capacityEquipmentMapId === row.CapacityEquipmentMapId))
+              .forEach(sub => (isRole ? (sub.isPrimary = value as boolean) : (sub.capacity = value as number)));
+          })
+      );
+    });
   }
 
   // The mock's copy per equipment, so a saved value is there on reopening.

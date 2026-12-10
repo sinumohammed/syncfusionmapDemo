@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, Inject, NgZone, OnDestroy } from "@angular/core";
+import { ChangeDetectorRef, Component, EventEmitter, Inject, NgZone, OnDestroy } from "@angular/core";
 import { FormBuilder, FormGroup, Validators } from "@angular/forms";
 import { MAT_DIALOG_DATA, MatDialogRef } from "@angular/material/dialog";
 import { combineLatest, Observable, of, Subject, Subscription } from "rxjs";
@@ -17,6 +17,8 @@ import {
   toStatusSeries
 } from "./model/nx-lld.model";
 import { apiErrorMessage, NxLldService } from "./services/nx-lld.service";
+import { DataStoreService } from "./services/data-store.service";
+import { dcTag } from "./model/dc-tag.model";
 
 export interface LldSeriesSubGroupDialogData {
   // Absent -> Add; present -> Edit (same form, pre-filled, Group locked).
@@ -56,7 +58,7 @@ interface LldDetailsResult {
 // The final Save (SaveLDSubGroup) sends group, equipment and the picked
 // Capacity Type's row (capacityEquipmentMapId) with its capacity; Edit
 // picks that row again. (The view's stations are at the tab header.)
-// TODO(host): the sub-group save and the inline save go to the mock only.
+// TODO(host): the sub-group save goes to the mock while USE_MOCK is on.
 @Component({
   selector: "app-nx-lld-series-subgroup-dialog",
   templateUrl: "./nx-lld-series-subgroup-dialog.component.html",
@@ -77,6 +79,9 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
   inlineError = "";
   saving = false;
   saveError = "";
+  // An inline save went through — the tab reloads its table (the values
+  // are saved already, whether or not the popup's Save follows).
+  readonly attributeSaved = new EventEmitter<void>();
   private readonly groupChange$ = new Subject<number | null>();
   private readonly equipmentChange$ = new Subject<{ equipmentId: number | null; fill: boolean }>();
   private readonly subscriptions = new Subscription();
@@ -86,6 +91,7 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     private dialogRef: MatDialogRef<NxLldSeriesSubGroupDialogComponent, LldSeriesSubGroup>,
     private fb: FormBuilder,
     private lldService: NxLldService,
+    private dataStoreService: DataStoreService,
     private cdr: ChangeDetectorRef,
     private zone: NgZone
   ) {
@@ -205,7 +211,7 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
       if (save) {
         // Every Capacity Type reading the same attribute shows the new value.
         const attributeId = service.dataKey?.AttributeID;
-        this.runInlineSave("capacity", this.lldService.saveCapacity(this.form.get("equipmentId")!.value, save, this.data.token), () =>
+        this.runInlineSave("capacity", save, () =>
           this.details?.services.filter(s => s === service || s.dataKey?.AttributeID === attributeId).forEach(s => (s.capacity = value))
         );
       }
@@ -219,7 +225,7 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     if (role && value != null && this.roleChanged) {
       const save = this.attributeSave(role, value);
       if (save) {
-        this.runInlineSave("role", this.lldService.saveServiceRole(this.form.get("equipmentId")!.value, save, this.data.token), () => (role.isPrimary = value));
+        this.runInlineSave("role", save, () => (role.isPrimary = value));
       }
     }
   }
@@ -332,17 +338,38 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     return { DataKeys: [row.dataKey], SmartAttributes: [toSmartAttribute(row.dataKey, value)] };
   }
 
-  // One inline save at a time; the row takes the value once it's saved.
-  private runInlineSave(kind: "capacity" | "role", save$: Observable<unknown>, onSaved: () => void): void {
+  // One inline save at a time, through the host's
+  // DataStoreService.saveSmartAttributes(); its callback = saved: the row
+  // takes the value and the tab reloads its table (attributeSaved).
+  private runInlineSave(kind: "capacity" | "role", save: LldAttributeSave, onSaved: () => void): void {
     if (this.inlineSaving) {
       return;
     }
     this.inlineSaving = kind;
     this.inlineError = "";
-    save$.pipe(finalize(() => this.refresh(() => (this.inlineSaving = null)))).subscribe({
-      next: () => this.refresh(onSaved),
-      error: err => this.refresh(() => (this.inlineError = apiErrorMessage(err)))
-    });
+    console.log(`[LLD] Save ${kind} — DataKeys`, save.DataKeys);
+    console.log(`[LLD] Save ${kind} — SmartAttributes`, save.SmartAttributes);
+    try {
+      this.dataStoreService.saveSmartAttributes(save.SmartAttributes as any[], save.DataKeys as any[], this.tagsOf(save), (...result: any[]) => {
+        console.log(`[LLD] Save ${kind} — callback`, ...result);
+        this.refresh(() => {
+          this.inlineSaving = null;
+          onSaved();
+        });
+        this.attributeSaved.emit();
+      });
+    } catch (err) {
+      this.inlineSaving = null;
+      this.inlineError = apiErrorMessage(err);
+    }
+  }
+
+  // saveSmartAttributes()' tags: the saved value's root element (the
+  // equipment) as the host's tag — ObjectID = its RootElementVersionID.
+  // TODO(host): confirm what your other saveSmartAttributes() callers pass.
+  private tagsOf(save: LldAttributeSave): dcTag[] {
+    const key = save.DataKeys[0];
+    return key ? [new dcTag(undefined, key.RootElementName, key.ElementTypeID, key.RootElementVersionID, key.RootElementVersionID)] : [];
   }
 
   private toNumber(value: unknown): number | null {

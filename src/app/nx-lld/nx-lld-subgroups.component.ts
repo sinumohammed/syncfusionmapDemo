@@ -191,18 +191,22 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
     }
     // The groups without the tab-only sub-group lists.
     const groups = this.groups.map(({ subGroups, seriesSubGroups, ...group }) => group);
-    this.dialog
-      .open<NxLldSeriesSubGroupDialogComponent, LldSeriesSubGroupDialogData, LldSeriesSubGroup>(NxLldSeriesSubGroupDialogComponent, {
+    const ref = this.dialog.open<NxLldSeriesSubGroupDialogComponent, LldSeriesSubGroupDialogData, LldSeriesSubGroup>(
+      NxLldSeriesSubGroupDialogComponent,
+      {
         width: "480px",
         maxWidth: "95vw",
         data: { subGroup, groups, groupId, token: this.token }
-      })
-      .afterClosed()
-      .subscribe(saved => {
-        if (saved) {
-          this.reload();
-        }
-      });
+      }
+    );
+    // An inline save (capacity / service role) changes what the table shows.
+    const inlineSaves = ref.componentInstance.attributeSaved.subscribe(() => this.reload());
+    ref.afterClosed().subscribe(saved => {
+      inlineSaves.unsubscribe();
+      if (saved) {
+        this.reload();
+      }
+    });
   }
 
   private loadGroupTypes(): void {

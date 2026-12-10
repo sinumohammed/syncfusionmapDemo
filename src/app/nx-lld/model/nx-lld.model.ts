@@ -413,6 +413,9 @@ export interface LldEquipmentDetails {
 export interface LldDataKey {
   AttributeID: number;
   ElementVersionID: number;
+  RootElementVersionID: number;
+  RootElementName?: string;
+  ElementTypeID?: number;
   ElementPath: string;
   AttributePath: string;
   ValueTypeID: number;
@@ -433,7 +436,7 @@ export interface LldSmartAttribute {
 
 // An inline save (capacity / service role): the picked row's DataKey and
 // its smart attribute with the new value.
-// TODO(host): no API yet — see NxLldService.saveCapacity() / saveServiceRole().
+// Saved through the host's DataStoreService.saveSmartAttributes().
 export interface LldAttributeSave {
   DataKeys: LldDataKey[];
   SmartAttributes: LldSmartAttribute[];
@@ -441,7 +444,7 @@ export interface LldAttributeSave {
 
 // DataKey -> smart attribute. ChildElementPath is the DataKey's
 // ElementPath (".\CAPACITY", as in the sample — not its ChildElementPath
-// "."), RootElementVersionID its ElementVersionID (453765). A number keeps
+// "."), RootElementVersionID its RootElementVersionID. A number keeps
 // one decimal ("4699.0"); a boolean goes as "true" / "false".
 export function toSmartAttribute(dataKey: LldDataKey, value: number | boolean): LldSmartAttribute {
   return {
@@ -449,7 +452,7 @@ export function toSmartAttribute(dataKey: LldDataKey, value: number | boolean): 
     ElementPath: dataKey.ElementPath,
     ChildElementPath: dataKey.ElementPath,
     AttributeID: dataKey.AttributeID,
-    RootElementVersionID: dataKey.ElementVersionID,
+    RootElementVersionID: dataKey.RootElementVersionID,
     ValueTypeID: dataKey.ValueTypeID,
     Value: typeof value === "number" && Number.isInteger(value) ? value.toFixed(1) : String(value),
     isChanged: true

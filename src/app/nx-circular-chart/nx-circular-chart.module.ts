@@ -20,6 +20,8 @@ import { NxCircularChartCommentsComponent } from "./nx-circular-chart-comments.c
 import { NxCircularChartCommentsActionCellComponent } from "./nx-circular-chart-comments-action-cell.component";
 import { NxCircularChartConfigService } from "./services/nx-circular-chart-config.service";
 import { NxCircularChartCommentsService } from "./services/nx-circular-chart-comments.service";
+// TODO(host): the host's own — import its module instead (see the stand-in).
+import { NibrasDatetimePickerComponent } from "./stand-ins/nibras-datetime-picker.component";
 
 // Same shape as NxMapDemoModule (Angular 13 predates standalone components):
 // import NxCircularChartModule from your AppModule and drop
@@ -45,7 +47,8 @@ import { NxCircularChartCommentsService } from "./services/nx-circular-chart-com
     NxCircularChartComponent,
     NxCircularChartCollectionComponent,
     NxCircularChartCommentsComponent,
-    NxCircularChartCommentsActionCellComponent
+    NxCircularChartCommentsActionCellComponent,
+    NibrasDatetimePickerComponent
   ],
   imports: [
     CommonModule,

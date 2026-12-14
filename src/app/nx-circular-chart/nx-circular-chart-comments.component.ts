@@ -82,11 +82,10 @@ export class NxCircularChartCommentsComponent {
   @ViewChild("addCommentsDialog", { static: false }) addCommentsDialog!: TemplateRef<HTMLElement>;
   dialogRef?: MatDialogRef<HTMLElement>;
 
-  // Latest pickable Date — today (see noFutureDateValidator()). Built
-  // through the datepicker's own DateAdapter (constructor) so it's the
-  // date type the host's adapter expects (a Moment under
-  // MatMomentDateModule, a native Date under MatNativeDateModule).
-  readonly maxDate: unknown;
+  // Latest pickable date for <nibras-datetime-picker> (a native Date, its
+  // [maxDate] type): the end of today, so today itself stays pickable at
+  // any time — see noFutureDateValidator().
+  readonly maxDate: Date;
 
   // The popup's OWN year filter for its history grid — deliberately
   // separate from the parent's own `year` @Input (that one only seeds this
@@ -181,7 +180,8 @@ export class NxCircularChartCommentsComponent {
     private commentsService: NxCircularChartCommentsService,
     private dateAdapter: DateAdapter<unknown>
   ) {
-    this.maxDate = this.dateAdapter.today();
+    this.maxDate = new Date();
+    this.maxDate.setHours(23, 59, 59, 999);
     this.form = this.fb.group(
       {
         date: [null, [Validators.required, noFutureDateValidator()]],
@@ -269,7 +269,13 @@ export class NxCircularChartCommentsComponent {
   // showed the field red (unparseable) and kept Save disabled.
   private defaultDateFor(year: number): unknown {
     const today = this.dateAdapter.today();
-    return year === this.dateAdapter.getYear(today) ? this.maxDate : this.dateAdapter.createDate(year, 0, 1);
+    return year === this.dateAdapter.getYear(today) ? today : this.dateAdapter.createDate(year, 0, 1);
+  }
+
+  // End Date's earliest pick: the Start Date, as a native Date (the
+  // picker's [minDate] type) whatever date type the picker gave back.
+  get endMinDate(): Date | null {
+    return toNativeDate(this.form.get("startDate")?.value);
   }
 
   // A stored "yyyy-MM-dd" (or any date-ish value) -> the DateAdapter's own

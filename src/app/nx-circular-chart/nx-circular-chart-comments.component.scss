@@ -38,10 +38,17 @@
   display: flex;
   gap: 12px;
 
-  mat-form-field {
+  > * {
     flex: 1 1 0;
     min-width: 0;
   }
+}
+// Errors under a <nibras-datetime-picker> (it has its own mat-form-field,
+// so no <mat-error> there).
+.nx-circular-chart-comments-field-error {
+  margin: -14px 0 6px;
+  color: #d32f2f;
+  font-size: 12px;
 }
 .nx-circular-chart-comments-date-error {
   color: #d32f2f;

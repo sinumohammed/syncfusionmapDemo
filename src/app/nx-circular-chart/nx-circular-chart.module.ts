@@ -22,6 +22,8 @@ import { NxCircularChartConfigService } from "./services/nx-circular-chart-confi
 import { NxCircularChartCommentsService } from "./services/nx-circular-chart-comments.service";
 // TODO(host): the host's own — import its module instead (see the stand-in).
 import { NibrasDatetimePickerComponent } from "./stand-ins/nibras-datetime-picker.component";
+import { NibrasDropdownListComponent } from "./stand-ins/nibras-dropdown-list.component";
+import { DropDownListModule } from "@syncfusion/ej2-angular-dropdowns";
 
 // Same shape as NxMapDemoModule (Angular 13 predates standalone components):
 // import NxCircularChartModule from your AppModule and drop
@@ -48,7 +50,8 @@ import { NibrasDatetimePickerComponent } from "./stand-ins/nibras-datetime-picke
     NxCircularChartCollectionComponent,
     NxCircularChartCommentsComponent,
     NxCircularChartCommentsActionCellComponent,
-    NibrasDatetimePickerComponent
+    NibrasDatetimePickerComponent,
+    NibrasDropdownListComponent
   ],
   imports: [
     CommonModule,
@@ -65,7 +68,9 @@ import { NibrasDatetimePickerComponent } from "./stand-ins/nibras-datetime-picke
     MatProgressBarModule,
     MatRadioModule,
     MatSelectModule,
-    AgGridModule
+    AgGridModule,
+    // TODO(host): only for the NibrasDropdownListComponent stand-in.
+    DropDownListModule
   ],
   providers: [NxCircularChartConfigService, NxCircularChartCommentsService],
   exports: [NxCircularChartComponent, NxCircularChartCollectionComponent]

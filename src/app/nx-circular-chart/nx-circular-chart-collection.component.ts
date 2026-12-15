@@ -355,9 +355,18 @@ export class NxCircularChartCollectionComponent implements OnChanges, AfterViewI
   // Order-sorted, see buildCircularChartConfigs()) rather than
   // rawConfig?.Configuration directly, so a chart hidden from the
   // collection itself can never show up as a selectable Spec either.
+  // The same array until circularCharts changes: the Spec dropdown is a
+  // Syncfusion dropdown now (host's <nibras-dropdown-list>), and a new
+  // array on every change detection would rebind its list each time.
   get specOptions(): string[] {
-    return this.circularCharts.map(c => c.label);
+    if (this.specOptionsFor !== this.circularCharts) {
+      this.specOptionsFor = this.circularCharts;
+      this.specOptionsCache = this.circularCharts.map(c => c.label);
+    }
+    return this.specOptionsCache;
   }
+  private specOptionsFor: unknown = null;
+  private specOptionsCache: string[] = [];
 
   // Set only when rawConfig.ApiUrl's own fetch errors — distinct from
   // circularCharts just coming back empty (a real "no data yet" response),

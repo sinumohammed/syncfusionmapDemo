@@ -19,12 +19,9 @@
         <div class="nx-circular-chart-comments-field-error" *ngIf="form.get('date')?.hasError('required')">Date is required</div>
       </ng-container>
 
-      <mat-form-field appearance="fill">
-        <mat-label>Spec</mat-label>
-        <mat-select formControlName="spec">
-          <mat-option *ngFor="let option of specOptions" [value]="option">{{ option }}</mat-option>
-        </mat-select>
-      </mat-form-field>
+      <!-- The host's dropdown (Syncfusion); a string array, so no
+           valueField / textField. -->
+      <nibras-dropdown-list name="spec" label="Spec" placeholder="Select a spec" [dataSource]="specOptions" formControlName="spec"></nibras-dropdown-list>
 
       <mat-form-field appearance="fill">
         <mat-label>Reported By</mat-label>

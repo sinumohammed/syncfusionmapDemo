@@ -45,6 +45,16 @@
 }
 // Errors under a <nibras-datetime-picker> (it has its own mat-form-field,
 // so no <mat-error> there).
+// A date picker's label, above it: the host's <nibras-datetime-picker>
+// has no floating label (its placeholder just disappears once a date is
+// picked).
+.nx-circular-chart-comments-date-label {
+  display: block;
+  margin-top: 4px;
+  color: rgba(0, 0, 0, 0.6);
+  font-size: 12px;
+  font-weight: 500;
+}
 .nx-circular-chart-comments-field-error {
   margin: -14px 0 6px;
   color: #d32f2f;

@@ -208,7 +208,7 @@ export class NxCircularChartCommentsComponent {
     );
     // reset() / patchValue() / a pick all emit, so Edit's saved Start Date
     // sets it too.
-    this.form.get("startDate")!.valueChanges.subscribe(value => (this.endMinDate = startOfDay(value)));
+    this.form.get("startDate")?.valueChanges.subscribe(value => (this.endMinDate = startOfDay(value)));
     // TEMP (debug): which control keeps Save disabled — remove once found.
     this.form.statusChanges.subscribe(status => {
       if (status === "INVALID") {

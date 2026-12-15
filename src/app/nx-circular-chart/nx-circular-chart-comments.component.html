@@ -12,7 +12,8 @@
     <div [formGroup]="form" class="nx-circular-chart-comments-form">
       <!-- The host's date picker (owl); it has its own mat-form-field, so
            the errors sit under it rather than as <mat-error>s. -->
-      <nibras-datetime-picker name="date" placeholder="Date" pickerType="calendar" formControlName="date" [maxDate]="maxDate"></nibras-datetime-picker>
+      <label class="nx-circular-chart-comments-date-label">Date</label>
+      <nibras-datetime-picker name="date" placeholder="Pick a date" pickerType="calendar" formControlName="date" [maxDate]="maxDate"></nibras-datetime-picker>
       <ng-container *ngIf="form.get('date')?.touched">
         <div class="nx-circular-chart-comments-field-error" *ngIf="form.get('date')?.hasError('futureDate')">No future date allowed</div>
         <div class="nx-circular-chart-comments-field-error" *ngIf="form.get('date')?.hasError('required')">Date is required</div>
@@ -50,9 +51,13 @@
       </mat-form-field>
 
       <div class="nx-circular-chart-comments-dates">
-        <nibras-datetime-picker name="startDate" placeholder="Start Date" pickerType="calendar" formControlName="startDate"></nibras-datetime-picker>
         <div>
-          <nibras-datetime-picker name="endDate" placeholder="End Date" pickerType="calendar" formControlName="endDate" [minDate]="endMinDate"></nibras-datetime-picker>
+          <label class="nx-circular-chart-comments-date-label">Start Date</label>
+          <nibras-datetime-picker name="startDate" placeholder="Pick a date" pickerType="calendar" formControlName="startDate"></nibras-datetime-picker>
+        </div>
+        <div>
+          <label class="nx-circular-chart-comments-date-label">End Date</label>
+          <nibras-datetime-picker name="endDate" placeholder="Pick a date" pickerType="calendar" formControlName="endDate" [minDate]="endMinDate"></nibras-datetime-picker>
           <div class="nx-circular-chart-comments-field-error" *ngIf="form.hasError('endBeforeStart')">End Date can't be before Start Date</div>
         </div>
       </div>

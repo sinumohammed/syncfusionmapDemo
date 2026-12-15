@@ -33,11 +33,13 @@ function noFutureDateValidator(): ValidatorFn {
 
 // Start/End Date pair: only checked once BOTH are set — End Date may not
 // come before Start Date. Set on the FormGroup (not either control) since it
-// depends on both; the template shows its error under End Date.
+// depends on both; the template shows its error under End Date. By day,
+// not time: the host's owl picker gives dates with a time of day, so the
+// same day picked for both could otherwise read as "End before Start".
 function endNotBeforeStartValidator(): ValidatorFn {
   return (group: AbstractControl): ValidationErrors | null => {
-    const start = toNativeDate(group.get("startDate")?.value);
-    const end = toNativeDate(group.get("endDate")?.value);
+    const start = startOfDay(group.get("startDate")?.value);
+    const end = startOfDay(group.get("endDate")?.value);
     return start && end && end.getTime() < start.getTime() ? { endBeforeStart: true } : null;
   };
 }
@@ -86,6 +88,15 @@ export class NxCircularChartCommentsComponent {
   // [maxDate] type): the end of today, so today itself stays pickable at
   // any time — see noFutureDateValidator().
   readonly maxDate: Date;
+
+  // End Date's earliest pick: the Start Date's day, as a native Date (the
+  // picker's [minDate] type) whatever date type the picker gave back. A
+  // field set on Start Date's changes, not a getter: a getter returns a new
+  // Date on every change detection, so the picker's [minDate] binding
+  // never settles. Start of that day: the owl picker compares date AND
+  // time, and the picked Start Date carries a time of day — which would
+  // block picking the same day for End Date.
+  endMinDate: Date | null = null;
 
   // The popup's OWN year filter for its history grid — deliberately
   // separate from the parent's own `year` @Input (that one only seeds this
@@ -195,6 +206,18 @@ export class NxCircularChartCommentsComponent {
       },
       { validators: endNotBeforeStartValidator() }
     );
+    // reset() / patchValue() / a pick all emit, so Edit's saved Start Date
+    // sets it too.
+    this.form.get("startDate")!.valueChanges.subscribe(value => (this.endMinDate = startOfDay(value)));
+    // TEMP (debug): which control keeps Save disabled — remove once found.
+    this.form.statusChanges.subscribe(status => {
+      if (status === "INVALID") {
+        const invalid = Object.entries(this.form.controls)
+          .filter(([, control]) => control.invalid)
+          .map(([name, control]) => ({ name, errors: control.errors, value: control.value }));
+        console.log("[NxCircularChartComments] Save disabled by:", invalid, "form errors:", this.form.errors);
+      }
+    });
   }
 
   // TODO: stub — the sketch shows a separate "History" link/action with no
@@ -270,12 +293,6 @@ export class NxCircularChartCommentsComponent {
   private defaultDateFor(year: number): unknown {
     const today = this.dateAdapter.today();
     return year === this.dateAdapter.getYear(today) ? today : this.dateAdapter.createDate(year, 0, 1);
-  }
-
-  // End Date's earliest pick: the Start Date, as a native Date (the
-  // picker's [minDate] type) whatever date type the picker gave back.
-  get endMinDate(): Date | null {
-    return toNativeDate(this.form.get("startDate")?.value);
   }
 
   // A stored "yyyy-MM-dd" (or any date-ish value) -> the DateAdapter's own
@@ -396,6 +413,11 @@ export class NxCircularChartCommentsComponent {
 // parsed as a LOCAL date (new Date("2025-01-01") would parse it as UTC
 // midnight, i.e. the previous day west of GMT); anything else -> new
 // Date(value). Returns null for anything that doesn't yield a valid date.
+function startOfDay(value: unknown): Date | null {
+  const date = toNativeDate(value);
+  return date ? new Date(date.getFullYear(), date.getMonth(), date.getDate()) : null;
+}
+
 function toNativeDate(value: unknown): Date | null {
   if (value === null || value === undefined || value === "") {
     return null;

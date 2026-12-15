@@ -1,4 +1,4 @@
-import { Component } from "@angular/core";
+import { Component, NgZone } from "@angular/core";
 import { ICellRendererAngularComp } from "ag-grid-angular";
 import { ICellRendererParams } from "ag-grid-community";
 
@@ -31,6 +31,8 @@ export class NxCircularChartCommentsActionCellComponent implements ICellRenderer
   label = "";
   private params!: ActionCellParams;
 
+  constructor(private zone: NgZone) {}
+
   agInit(params: ActionCellParams): void {
     this.params = params;
     this.label = params.label;
@@ -43,7 +45,13 @@ export class NxCircularChartCommentsActionCellComponent implements ICellRenderer
     return false;
   }
 
+  // Back inside Angular's zone: ag-grid creates its cells (and so this
+  // button's click listener) outside it, so a click alone runs no change
+  // detection. Reactive-form text inputs didn't mind (they write the DOM
+  // directly), but a custom control like the host's
+  // <nibras-datetime-picker> only shows a new value on change detection —
+  // Edit left its date empty.
   onClick(): void {
-    this.params.onClick(this.params.data);
+    this.zone.run(() => this.params.onClick(this.params.data));
   }
 }

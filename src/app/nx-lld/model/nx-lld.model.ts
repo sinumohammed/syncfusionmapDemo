@@ -328,7 +328,9 @@ export function toStatusSeries(status: boolean | null | undefined, series: LldSe
 }
 
 // SaveLDSubGroup's input (LDSubGroup) — add (subGroupID 0), edit AND delete
-// (isDeleted true), same URL. startYear / isFLD are nullable — not sent.
+// (isDeleted true), same URL. isFLD: false from this tab (true is the FLD
+// screen's, which shares the API); startYear: the sub-group's own, null
+// when it has none.
 export interface LldSaveSubGroupRequest {
   subGroupID: number;
   groupID: number;
@@ -338,6 +340,8 @@ export interface LldSaveSubGroupRequest {
   capacityEquipmentMapId: number | null;
   capacity: number | null;
   isVisible: boolean;
+  startYear: number | null;
+  isFLD: boolean;
 }
 
 export function toSubGroupRequest(subGroup: LldSeriesSubGroup): LldSaveSubGroupRequest {
@@ -349,7 +353,9 @@ export function toSubGroupRequest(subGroup: LldSeriesSubGroup): LldSaveSubGroupR
     equipmentId: subGroup.equipmentId,
     capacityEquipmentMapId: subGroup.capacityEquipmentMapId,
     capacity: subGroup.capacity,
-    isVisible: subGroup.isVisible ?? true
+    isVisible: subGroup.isVisible ?? true,
+    startYear: subGroup.startYear ?? null,
+    isFLD: !!subGroup.isFLD
   };
 }
 
@@ -430,7 +436,8 @@ export interface LldSmartAttribute {
   AttributeID: number;
   RootElementVersionID: number;
   ValueTypeID: number;
-  Value: string;
+  // A number as text with one decimal ("4699.0"); a boolean as a boolean.
+  Value: string | boolean;
   isChanged: boolean;
 }
 
@@ -445,7 +452,9 @@ export interface LldAttributeSave {
 // DataKey -> smart attribute. ChildElementPath is the DataKey's
 // ElementPath (".\CAPACITY", as in the sample — not its ChildElementPath
 // "."), RootElementVersionID its RootElementVersionID. A number keeps
-// one decimal ("4699.0"); a boolean goes as "true" / "false".
+// one decimal ("4699.0"); a boolean stays a boolean (Service Role is a
+// boolean attribute — GetEquipmentDetails sends it as ValueBoolean; the
+// text "true" made its save fail).
 export function toSmartAttribute(dataKey: LldDataKey, value: number | boolean): LldSmartAttribute {
   return {
     AttributeTemplatePath: dataKey.AttributePath,
@@ -454,7 +463,7 @@ export function toSmartAttribute(dataKey: LldDataKey, value: number | boolean): 
     AttributeID: dataKey.AttributeID,
     RootElementVersionID: dataKey.RootElementVersionID,
     ValueTypeID: dataKey.ValueTypeID,
-    Value: typeof value === "number" && Number.isInteger(value) ? value.toFixed(1) : String(value),
+    Value: typeof value === "boolean" ? value : Number.isInteger(value) ? value.toFixed(1) : String(value),
     isChanged: true
   };
 }

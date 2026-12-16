@@ -77,6 +77,8 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
   // An inline save running (capacity / role), and its failure.
   inlineSaving: "capacity" | "role" | null = null;
   inlineError = "";
+  // Ends a save whose callback never comes (see runInlineSave()).
+  private inlineTimer: ReturnType<typeof setTimeout> | null = null;
   saving = false;
   saveError = "";
   // An inline save went through — the tab reloads its table (the values
@@ -247,6 +249,9 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
       // What's saved for it (the inline save), not a typed value.
       capacity: this.service?.capacity ?? null,
       isVisible: !!value.isVisible,
+      // Kept as loaded on Edit; a new one: no start year, not FLD.
+      startYear: sub?.startYear ?? null,
+      isFLD: sub?.isFLD ?? false,
       // Not sent (SaveLDSubGroup doesn't take them) — the row shows them
       // until the list reloads.
       isPrimary: this.details?.serviceRole?.isPrimary ?? sub?.isPrimary ?? null,
@@ -339,8 +344,11 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
   }
 
   // One inline save at a time, through the host's
-  // DataStoreService.saveSmartAttributes(); its callback = saved: the row
-  // takes the value and the tab reloads its table (attributeSaved).
+  // DataStoreService.saveSmartAttributes(); its callback ends it: a failure
+  // it reports shows as the error, else the row takes the value and the tab
+  // reloads its table (attributeSaved). Whatever happens the saves unlock —
+  // a failed save whose callback never came left inlineSaving set, so every
+  // save button (and Save Sub-group) stayed disabled; now a timeout ends it.
   private runInlineSave(kind: "capacity" | "role", save: LldAttributeSave, onSaved: () => void): void {
     if (this.inlineSaving) {
       return;
@@ -349,18 +357,44 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     this.inlineError = "";
     console.log(`[LLD] Save ${kind} — DataKeys`, save.DataKeys);
     console.log(`[LLD] Save ${kind} — SmartAttributes`, save.SmartAttributes);
+    let done = false;
+    const finish = (error: string | null) => {
+      if (done) {
+        return;
+      }
+      done = true;
+      this.clearInlineTimer();
+      this.refresh(() => {
+        this.inlineSaving = null;
+        if (error) {
+          this.inlineError = error;
+        } else {
+          onSaved();
+        }
+      });
+      if (!error) {
+        this.attributeSaved.emit();
+      }
+    };
+    this.inlineTimer = setTimeout(
+      () => finish(`No answer from the ${kind === "role" ? "service role" : "capacity"} save — check it and try again.`),
+      INLINE_SAVE_TIMEOUT_MS
+    );
     try {
       this.dataStoreService.saveSmartAttributes(save.SmartAttributes as any[], save.DataKeys as any[], this.tagsOf(save), (...result: any[]) => {
         console.log(`[LLD] Save ${kind} — callback`, ...result);
-        this.refresh(() => {
-          this.inlineSaving = null;
-          onSaved();
-        });
-        this.attributeSaved.emit();
+        finish(callbackError(result[0]));
       });
     } catch (err) {
-      this.inlineSaving = null;
-      this.inlineError = apiErrorMessage(err);
+      console.error(`[LLD] Save ${kind} failed:`, err);
+      finish(apiErrorMessage(err));
+    }
+  }
+
+  private clearInlineTimer(): void {
+    if (this.inlineTimer) {
+      clearTimeout(this.inlineTimer);
+      this.inlineTimer = null;
     }
   }
 
@@ -386,6 +420,31 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.clearInlineTimer();
     this.subscriptions.unsubscribe();
   }
+}
+
+// How long an inline save may go without its callback before the popup
+// gives up waiting (and unlocks the saves).
+const INLINE_SAVE_TIMEOUT_MS = 30000;
+
+// saveSmartAttributes()' callback argument -> its failure message, or null
+// for a success. A failure: an Error / HTTP error, or the API's envelope
+// with Status / IsValid false. Anything else (nothing, true, a success
+// envelope) is a success.
+function callbackError(result: any): string | null {
+  if (result == null || result === true) {
+    return null;
+  }
+  if (result === false) {
+    return "The save failed.";
+  }
+  if (result instanceof Error || result?.error !== undefined || (typeof result?.status === "number" && result.status >= 400)) {
+    return apiErrorMessage(result);
+  }
+  if (result?.Status === false || result?.IsValid === false) {
+    return result.ErrorMessage || result.StatusMessage || "The save failed.";
+  }
+  return null;
 }

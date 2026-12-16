@@ -68,6 +68,8 @@ export const LLD_EQUIPMENT_DETAILS_URL = "api/LimitDiagram/GetEquipmentDetails";
 export const LLD_SERIES_URL = "LimitDiagram/GetLDSeries";
 // The split Sub-groups tab's list: a group's sub-groups (GID), or one of
 // them (GID + SGID) — see getSeriesSubGroups() / getSeriesSubGroup().
+// IsFLD picks which screen's sub-groups: false (this tab) or true (the FLD
+// screen, which shares this URL); the server defaults it to false.
 export const LLD_SUBGROUP_DETAILS_URL = "LimitDiagram/GetLDSubGroupDetails";
 // The split Sub-groups tab's save: add (subGroupID 0), edit AND delete
 // (isDeleted true), same URL (see toSubGroupRequest()).
@@ -599,7 +601,7 @@ export class NxLldService {
   mockApplySmartAttributes(smartAttributes: LldSmartAttribute[]): void {
     smartAttributes.forEach(attribute => {
       const isRole = (attribute.AttributeTemplatePath ?? "").toUpperCase().endsWith("SERVICE_ROLE");
-      const value = isRole ? attribute.Value === "true" : Number(attribute.Value);
+      const value = isRole ? attribute.Value === true || attribute.Value === "true" : Number(attribute.Value);
       this.mockEquipmentDetails.forEach((rows, equipmentId) =>
         rows
           .filter(row => row.DataKey?.AttributeID === attribute.AttributeID)
@@ -766,20 +768,25 @@ export class NxLldService {
   }
 
   // ------------------------------------------- sub-groups (split tab)
-  // A group's sub-groups: GetLDSubGroupDetails?GID=4 (SGID left out), the
-  // body empty. Deleted ones are left out.
-  getSeriesSubGroups(groupId: number, token: string): Observable<LldSeriesSubGroup[]> {
+  // A group's sub-groups: GetLDSubGroupDetails?GID=4&IsFLD=false (SGID left
+  // out), the body empty. Deleted ones are left out, and so are the other
+  // screen's (IsFLD) should the server send them anyway.
+  getSeriesSubGroups(groupId: number, token: string, isFLD = false): Observable<LldSeriesSubGroup[]> {
     if (USE_MOCK) {
-      return this.mock(() => this.store.seriesSubGroups.filter(s => s.groupId === groupId && !s.isDeleted).map(s => ({ ...s })));
+      return this.mock(() =>
+        this.store.seriesSubGroups.filter(s => s.groupId === groupId && !s.isDeleted && !!s.isFLD === isFLD).map(s => ({ ...s }))
+      );
     }
-    return this.post<LldApiResult<LldSubGroupResponse[] | null>>(`${LLD_SUBGROUP_DETAILS_URL}?GID=${encodeURIComponent(groupId)}`, null, token).pipe(
-      map(result => (unwrapResult(result) ?? []).map(toSeriesSubGroup).filter(s => !s.isDeleted))
-    );
+    return this.post<LldApiResult<LldSubGroupResponse[] | null>>(
+      `${LLD_SUBGROUP_DETAILS_URL}?GID=${encodeURIComponent(groupId)}&IsFLD=${isFLD}`,
+      null,
+      token
+    ).pipe(map(result => (unwrapResult(result) ?? []).map(toSeriesSubGroup).filter(s => !s.isDeleted && !!s.isFLD === isFLD)));
   }
 
-  // One sub-group — GetLDSubGroupDetails?GID=4&SGID=1. What Edit opens the
-  // popup with.
-  getSeriesSubGroup(groupId: number, subGroupId: number, token: string): Observable<LldSeriesSubGroup> {
+  // One sub-group — GetLDSubGroupDetails?GID=4&SGID=1&IsFLD=false. What
+  // Edit opens the popup with.
+  getSeriesSubGroup(groupId: number, subGroupId: number, token: string, isFLD = false): Observable<LldSeriesSubGroup> {
     if (USE_MOCK) {
       return this.mockReady$.pipe(
         delay(MOCK_LATENCY_MS),
@@ -790,7 +797,7 @@ export class NxLldService {
       );
     }
     return this.post<LldApiResult<LldSubGroupResponse[] | null>>(
-      `${LLD_SUBGROUP_DETAILS_URL}?GID=${encodeURIComponent(groupId)}&SGID=${encodeURIComponent(subGroupId)}`,
+      `${LLD_SUBGROUP_DETAILS_URL}?GID=${encodeURIComponent(groupId)}&SGID=${encodeURIComponent(subGroupId)}&IsFLD=${isFLD}`,
       null,
       token
     ).pipe(

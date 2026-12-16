@@ -65,6 +65,10 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
   readonly seriesById = new Map<number, LldSeries>();
   loading = false;
   busy = false;
+  // The row whose Edit is loading its details (spinner on its icon), and
+  // that load's failure.
+  openingId: number | null = null;
+  actionError = "";
 
   // switchMap drops a still-running fetch for a view that's no longer picked.
   private readonly groupsRequest$ = new Subject<number | null>();
@@ -152,13 +156,27 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
     if (!this.hasPermission || this.busy || groupId == null || id == null) {
       return;
     }
-    this.refresh(() => (this.busy = true));
+    this.refresh(() => {
+      this.busy = true;
+      this.openingId = id;
+      this.actionError = "";
+    });
     this.lldService
       .getSeriesSubGroup(groupId, id, this.token)
-      .pipe(finalize(() => this.refresh(() => (this.busy = false))))
+      .pipe(
+        finalize(() =>
+          this.refresh(() => {
+            this.busy = false;
+            this.openingId = null;
+          })
+        )
+      )
       .subscribe({
         next: subGroup => this.refresh(() => this.openDialog(groupId, subGroup)),
-        error: (err: unknown) => console.error("[LLD] GetLDSubGroupDetails failed:", apiErrorMessage(err), err)
+        error: (err: unknown) => {
+          console.error("[LLD] GetLDSubGroupDetails failed:", apiErrorMessage(err), err);
+          this.refresh(() => (this.actionError = `Couldn't load the sub-group: ${apiErrorMessage(err)}`));
+        }
       });
   }
 

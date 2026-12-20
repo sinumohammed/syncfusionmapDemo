@@ -1,0 +1,83 @@
+{
+  "Value": [
+    {
+      "CapacityEquipmentMapId": 1,
+      "CapacityType": "OIL",
+      "ElementType": "PUMP"
+    },
+    {
+      "CapacityEquipmentMapId": 2,
+      "CapacityType": "WATER",
+      "ElementType": "PUMP"
+    },
+    {
+      "CapacityEquipmentMapId": 3,
+      "CapacityType": "GROSS",
+      "ElementType": "PUMP"
+    },
+    {
+      "CapacityEquipmentMapId": 6,
+      "CapacityType": "GAS",
+      "ElementType": "COMPRESSOR"
+    },
+    {
+      "CapacityEquipmentMapId": 9,
+      "CapacityType": "GROSS",
+      "ElementType": "SEPARATOR"
+    },
+    {
+      "CapacityEquipmentMapId": 10,
+      "CapacityType": "GAS",
+      "ElementType": "SEPARATOR"
+    },
+    {
+      "CapacityEquipmentMapId": 13,
+      "CapacityType": "GROSS",
+      "ElementType": "TANK"
+    },
+    {
+      "CapacityEquipmentMapId": 14,
+      "CapacityType": "OIL",
+      "ElementType": "TANK"
+    },
+    {
+      "CapacityEquipmentMapId": 15,
+      "CapacityType": "WATER",
+      "ElementType": "TANK"
+    },
+    {
+      "CapacityEquipmentMapId": 18,
+      "CapacityType": "GROSS",
+      "ElementType": "COLUMN"
+    },
+    {
+      "CapacityEquipmentMapId": 21,
+      "CapacityType": "OIL",
+      "ElementType": "FLOW_LINE"
+    },
+    {
+      "CapacityEquipmentMapId": 22,
+      "CapacityType": "GROSS",
+      "ElementType": "FLOW_LINE"
+    },
+    {
+      "CapacityEquipmentMapId": 23,
+      "CapacityType": "WATER",
+      "ElementType": "FLOW_LINE"
+    },
+    {
+      "CapacityEquipmentMapId": 26,
+      "CapacityType": "GAS",
+      "ElementType": "UNIT"
+    }
+  ],
+  "IsValid": true,
+  "Status": true,
+  "StatusMessage": null,
+  "Warning": null,
+  "ID": 0,
+  "Name": null,
+  "CreatedOn": "0001-01-01T00:00:00+04:00",
+  "StackTrace": null,
+  "ErrorMessage": null
+}

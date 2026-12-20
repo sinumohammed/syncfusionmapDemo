@@ -172,6 +172,34 @@
       "isPrimary": true,
       "status": false,
       "isVisible": false
+    },
+    {
+      "id": 4,
+      "groupId": 2,
+      "equipmentId": 0,
+      "equipmentName": "V-NEW-01",
+      "capacity": 1800,
+      "capacityEquipmentMapId": 9,
+      "serviceType": "GROSS",
+      "isPrimary": null,
+      "status": null,
+      "isVisible": true,
+      "startYear": 2027,
+      "isFLD": true
+    },
+    {
+      "id": 5,
+      "groupId": 3,
+      "equipmentId": 0,
+      "equipmentName": "T-2001",
+      "capacity": 2500,
+      "capacityEquipmentMapId": 14,
+      "serviceType": "OIL",
+      "isPrimary": null,
+      "status": null,
+      "isVisible": true,
+      "startYear": 2028,
+      "isFLD": true
     }
   ]
 }

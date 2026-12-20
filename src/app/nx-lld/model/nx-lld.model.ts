@@ -245,6 +245,38 @@ export interface LldEquipment {
   name: string;
 }
 
+// ------------------------------------------------------- capacity map
+// One row of GetEquipmentCapacityMap's Value: a Capacity Type an equipment
+// type (ElementType, "PUMP", "FLOW_LINE") can have. What the Future (FLD)
+// popup's Capacity Type lists, filtered by the group's type.
+export interface LldCapacityMapResponse {
+  CapacityEquipmentMapId: number;
+  CapacityType: string;
+  ElementType: string;
+}
+
+export interface LldCapacityMap {
+  id: number;
+  capacityType: string;
+  elementType: string;
+}
+
+// A group type's name / an ElementType as one key: upper case, spaces as
+// underscores — "Pump" -> "PUMP", "Flow Line" -> "FLOW_LINE".
+export function elementTypeKey(name: string | null | undefined): string {
+  return String(name ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "_");
+}
+
+// An equipment name as a duplicate-check key: trimmed, case ignored.
+export function equipmentNameKey(name: string | null | undefined): string {
+  return String(name ?? "")
+    .trim()
+    .toLowerCase();
+}
+
 // ------------------------------------------------- sub-groups (split tab)
 // What the Sub-groups tab lists (GetLDSubGroupDetails, see
 // toSeriesSubGroup()) and its popup saves (SaveLDSubGroup, see

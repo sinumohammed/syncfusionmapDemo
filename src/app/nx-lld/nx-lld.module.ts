@@ -19,6 +19,8 @@ import { NxLldConfigComponent } from "./nx-lld-config.component";
 import { NxLldConfirmDialogComponent } from "./nx-lld-confirm-dialog.component";
 import { NxLldGroupDialogComponent } from "./nx-lld-group-dialog.component";
 import { NxLldGroupsComponent } from "./nx-lld-groups.component";
+import { NxLldFldComponent } from "./nx-lld-fld.component";
+import { NxLldFldDialogComponent } from "./nx-lld-fld-dialog.component";
 import { NxLldViewStationsComponent } from "./nx-lld-view-stations.component";
 import { NxLldLdFilterComponent } from "./nx-lld-ld-filter.component";
 import { NxLldRowActionsCellComponent } from "./nx-lld-row-actions-cell.component";
@@ -32,7 +34,7 @@ import { NxLldViewDialogComponent } from "./nx-lld-view-dialog.component";
 // <app-nx-lld-config></app-nx-lld-config> where the LLD screen should render.
 // Or the split version: the View dropdown from NxLldViewSelectModule in the
 // host's header, and <app-nx-lld-view-details> / <app-nx-lld-groups> /
-// <app-nx-lld-subgroups> (in tabs), each given the pick as
+// <app-nx-lld-subgroups> / <app-nx-lld-fld> (Future) (in tabs), each given the pick as
 // [viewSelection]='{"LDID":[id]}'.
 // The LLD viewer: <app-nx-lld-ld-filter> in its Daily / Monthly LD tabs,
 // given the same [viewSelection] plus [unit] and [periodType].
@@ -51,6 +53,8 @@ import { NxLldViewDialogComponent } from "./nx-lld-view-dialog.component";
     NxLldGroupsComponent,
     NxLldRowActionsCellComponent,
     NxLldSubGroupsComponent,
+    NxLldFldComponent,
+    NxLldFldDialogComponent,
     NxLldLdFilterComponent,
     NxLldViewStationsComponent
   ],
@@ -80,6 +84,7 @@ import { NxLldViewDialogComponent } from "./nx-lld-view-dialog.component";
     NxLldViewDetailsComponent,
     NxLldGroupsComponent,
     NxLldSubGroupsComponent,
+    NxLldFldComponent,
     NxLldLdFilterComponent,
     NxLldViewStationsComponent,
     MatTabsModule

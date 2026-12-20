@@ -28,6 +28,9 @@ export interface LldSeriesSubGroupDialogData {
   // Pre-selected group: the tab's pick (null under All).
   groupId: number | null;
   token: string;
+  // Equipment already in another sub-group of the view — disabled in the
+  // Equipment list (an equipment is mapped once).
+  usedEquipmentIds?: number[];
 }
 
 // What a group brings once picked: its equipment (GetEquipmentByGroupId)
@@ -84,6 +87,7 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
   // An inline save went through — the tab reloads its table (the values
   // are saved already, whether or not the popup's Save follows).
   readonly attributeSaved = new EventEmitter<void>();
+  private readonly usedEquipmentIds: Set<number>;
   private readonly groupChange$ = new Subject<number | null>();
   private readonly equipmentChange$ = new Subject<{ equipmentId: number | null; fill: boolean }>();
   private readonly subscriptions = new Subscription();
@@ -98,6 +102,7 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     private zone: NgZone
   ) {
     const sub = data.subGroup;
+    this.usedEquipmentIds = new Set((data.usedEquipmentIds ?? []).filter(id => id !== sub?.equipmentId));
     this.form = this.fb.group({
       groupId: [{ value: sub?.groupId ?? data.groupId ?? null, disabled: sub?.id != null }, Validators.required],
       equipmentId: [sub?.equipmentId ?? null, Validators.required],
@@ -160,6 +165,11 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
   get group(): LldGroup | undefined {
     const id = this.form.get("groupId")!.value;
     return this.data.groups.find(g => g.id === id);
+  }
+
+  // Already in another sub-group — can't be picked again.
+  isEquipmentUsed(id: number): boolean {
+    return this.usedEquipmentIds.has(id);
   }
 
   get hasEquipment(): boolean {
@@ -239,6 +249,10 @@ export class NxLldSeriesSubGroupDialogComponent implements OnDestroy {
     }
     const value = this.form.getRawValue();
     const sub = this.data.subGroup;
+    if (this.isEquipmentUsed(value.equipmentId)) {
+      this.saveError = "This equipment is already mapped in another sub-group.";
+      return;
+    }
     const payload: LldSeriesSubGroup = {
       id: this.data.subGroup?.id ?? null,
       groupId: value.groupId,

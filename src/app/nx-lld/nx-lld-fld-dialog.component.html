@@ -1,0 +1,61 @@
+<h2 mat-dialog-title class="nx-lld-dialog-title">
+  LD - Future Equipment
+  <span class="nx-lld-dialog-id" *ngIf="isEdit" title="Sub-group ID">ID {{ data.subGroup?.id }}</span>
+</h2>
+<mat-progress-bar *ngIf="saving || listsLoading" mode="indeterminate"></mat-progress-bar>
+<div mat-dialog-content>
+  <div [formGroup]="form" class="nx-lld-dialog-form">
+    <mat-form-field appearance="fill">
+      <mat-label>Group</mat-label>
+      <mat-select formControlName="groupId" required>
+        <mat-option *ngFor="let g of data.groups" [value]="g.id">{{ g.name }}</mat-option>
+      </mat-select>
+      <mat-hint *ngIf="equipmentTypeName">Equipment Type: {{ equipmentTypeName }}</mat-hint>
+      <mat-error *ngIf="form.get('groupId')?.hasError('required')">Group is required</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="fill">
+      <mat-label>Equipment</mat-label>
+      <input matInput formControlName="equipmentName" required maxlength="100" placeholder="e.g. T-2001" autocomplete="off" />
+      <mat-error *ngIf="form.get('equipmentName')?.hasError('required')">Equipment is required</mat-error>
+      <mat-error *ngIf="form.get('equipmentName')?.hasError('duplicate')">
+        {{ equipmentTypeName || "This type" }} already has a future equipment with this name
+      </mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="fill">
+      <mat-label>Capacity Type</mat-label>
+      <mat-select formControlName="capacityMapId" required>
+        <mat-option *ngFor="let o of capacityOptions" [value]="o.id">{{ o.capacityType }}</mat-option>
+      </mat-select>
+      <mat-hint *ngIf="!group">Pick a group first</mat-hint>
+      <mat-hint *ngIf="group && !listsLoading && !capacityOptions.length && !listsError">
+        No capacity types for {{ equipmentTypeName || "this group's type" }}
+      </mat-hint>
+      <mat-error *ngIf="form.get('capacityMapId')?.hasError('required')">Capacity Type is required</mat-error>
+    </mat-form-field>
+    <div class="nx-lld-dialog-field-error" *ngIf="listsError">Failed to load the capacity types: {{ listsError }}</div>
+
+    <mat-form-field appearance="fill">
+      <mat-label>Capacity</mat-label>
+      <input matInput type="number" min="0" formControlName="capacity" required />
+      <mat-error *ngIf="form.get('capacity')?.hasError('required')">Capacity is required</mat-error>
+      <mat-error *ngIf="form.get('capacity')?.hasError('min')">Capacity must be 0 or more</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="fill">
+      <mat-label>Start Year</mat-label>
+      <input matInput type="number" min="1900" max="2100" step="1" formControlName="startYear" required />
+      <mat-error *ngIf="form.get('startYear')?.hasError('required')">Start Year is required</mat-error>
+      <mat-error *ngIf="form.get('startYear')?.invalid && !form.get('startYear')?.hasError('required')">Enter a year (e.g. 2027)</mat-error>
+    </mat-form-field>
+
+    <mat-slide-toggle formControlName="isVisible" color="primary" class="nx-lld-dialog-toggle">Visible</mat-slide-toggle>
+
+    <div class="nx-lld-dialog-alert" role="alert" *ngIf="saveError">{{ saveError }}</div>
+  </div>
+</div>
+<div mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close [disabled]="saving">Cancel</button>
+  <button mat-flat-button color="primary" (click)="save()" [disabled]="saving || listsLoading">Save</button>
+</div>

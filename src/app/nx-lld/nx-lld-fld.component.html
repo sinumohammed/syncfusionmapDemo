@@ -1,0 +1,89 @@
+<div class="nx-lld-tab">
+  <mat-progress-bar *ngIf="loading" mode="indeterminate" class="nx-lld-tab-loader"></mat-progress-bar>
+
+  <div class="nx-lld-empty" *ngIf="viewId == null">Pick a view in the header to see its future equipment.</div>
+
+  <ng-container *ngIf="viewId != null">
+    <div class="nx-lld-tab-header">
+      <h3 class="nx-lld-tab-title">Future Equipment</h3>
+      <span class="nx-lld-tab-tools">
+        <mat-form-field appearance="outline" class="nx-lld-group-select">
+          <mat-label>Group</mat-label>
+          <mat-select [value]="selectedGroupId" (selectionChange)="onGroupChange($event.value)" [disabled]="!groups.length">
+            <mat-option [value]="allGroups">All</mat-option>
+            <mat-option *ngFor="let g of groups" [value]="g.id">{{ g.name }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <!-- Not while loading: the popup checks names against the loaded list. -->
+        <button mat-flat-button color="primary" *ngIf="hasPermission" (click)="addSubGroup()" [disabled]="!groups.length || loading">
+          <svg viewBox="0 0 24 24" class="nx-lld-icon nx-lld-icon--btn"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
+          Add Future Equipment
+        </button>
+      </span>
+    </div>
+
+    <div class="nx-lld-empty" *ngIf="!loading && !groups.length">This view has no groups yet — add one in the Groups tab first.</div>
+    <div class="nx-lld-empty" *ngIf="!loading && groups.length && !rows.length">
+      {{ selectedGroup ? "No future equipment in this group yet." : "No future equipment in this view yet." }}
+    </div>
+
+    <div class="nx-lld-action-error" *ngIf="actionError">{{ actionError }}</div>
+
+    <table class="nx-lld-table" *ngIf="rows.length" [class.nx-lld-grid--busy]="busy">
+      <thead>
+        <tr>
+          <th>Group</th>
+          <th>Equipment Type</th>
+          <th>Equipment</th>
+          <th>Capacity Type</th>
+          <th class="nx-lld-num">Capacity</th>
+          <th class="nx-lld-num">Start Year</th>
+          <th class="nx-lld-table-center">Visible</th>
+          <th class="nx-lld-table-actions" *ngIf="hasPermission">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of rows; trackBy: trackRow">
+          <td class="nx-lld-link">{{ row.group.name }}</td>
+          <td><span class="nx-lld-type-chip" *ngIf="typeName(row.group)">{{ typeName(row.group) }}</span></td>
+          <td>{{ row.subGroup.equipmentName || "—" }}</td>
+          <td>
+            <span class="nx-lld-type-chip" *ngIf="row.subGroup.serviceType">{{ row.subGroup.serviceType }}</span>
+            <span class="nx-lld-muted" *ngIf="!row.subGroup.serviceType">—</span>
+          </td>
+          <td class="nx-lld-num">{{ row.subGroup.capacity != null ? (row.subGroup.capacity | number) : "—" }}</td>
+          <td class="nx-lld-num">{{ row.subGroup.startYear ?? "—" }}</td>
+          <td class="nx-lld-table-center">
+            <svg
+              viewBox="0 0 24 24"
+              class="nx-lld-visible-icon"
+              [class.nx-lld-visible-icon--off]="row.subGroup.isVisible === false"
+              [matTooltip]="row.subGroup.isVisible === false ? 'Hidden' : 'Visible'"
+              [attr.aria-label]="row.subGroup.isVisible === false ? 'Hidden' : 'Visible'"
+              role="img"
+            >
+              <path *ngIf="row.subGroup.isVisible !== false" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
+              <path *ngIf="row.subGroup.isVisible === false" d="M12 7a5 5 0 0 1 5 5c0 .65-.13 1.26-.36 1.83l2.92 2.92A11.8 11.8 0 0 0 23 12c-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46A11.8 11.8 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55A2.82 2.82 0 0 0 9 12a3 3 0 0 0 3 3c.22 0 .44-.03.65-.08l1.55 1.55A5 5 0 0 1 7.53 9.8zm4.31-.78 3.15 3.15.02-.16a3 3 0 0 0-3-3l-.17.01z" />
+            </svg>
+          </td>
+          <td class="nx-lld-table-actions" *ngIf="hasPermission">
+            <button
+              mat-icon-button
+              type="button"
+              [matTooltip]="openingId === row.subGroup.id ? 'Loading…' : 'Edit future equipment'"
+              aria-label="Edit future equipment"
+              [disabled]="busy"
+              (click)="editSubGroup(row)"
+            >
+              <span class="nx-lld-row-spinner" *ngIf="openingId === row.subGroup.id"></span>
+              <svg *ngIf="openingId !== row.subGroup.id" viewBox="0 0 24 24" class="nx-lld-icon"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" /></svg>
+            </button>
+            <button mat-icon-button type="button" class="nx-lld-delete" matTooltip="Delete future equipment" aria-label="Delete future equipment" [disabled]="busy" (click)="deleteSubGroup(row)">
+              <svg viewBox="0 0 24 24" class="nx-lld-icon"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" /></svg>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </ng-container>
+</div>

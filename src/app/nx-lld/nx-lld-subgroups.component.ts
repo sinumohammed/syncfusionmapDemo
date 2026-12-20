@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, Input, NgZone, OnChanges, OnDestroy, Simp
 import { MatDialog } from "@angular/material/dialog";
 import { asapScheduler, concat, from, Observable, of, Subject, Subscription } from "rxjs";
 import { catchError, concatMap, finalize, map, observeOn, switchMap } from "rxjs/operators";
-import { groupTypeId, LldGroupTypeOption, LldGroupWithSubGroups, LldSeries, LldSeriesSubGroup, toStatusSeries } from "./model/nx-lld.model";
+import { groupTypeId, LldGroup, LldGroupTypeOption, LldGroupWithSubGroups, LldSeries, LldSeriesSubGroup, toStatusSeries } from "./model/nx-lld.model";
 import { apiErrorMessage, LldViewSelection, NxLldService, selectedViewId } from "./services/nx-lld.service";
 import { LldSeriesSubGroupDialogData, NxLldSeriesSubGroupDialogComponent } from "./nx-lld-series-subgroup-dialog.component";
 import { LldConfirmDialogData, NxLldConfirmDialogComponent } from "./nx-lld-confirm-dialog.component";
@@ -69,12 +69,17 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
   // that load's failure.
   openingId: number | null = null;
   actionError = "";
+  // Which sub-groups this tab lists and saves: false here; the Future tab
+  // (NxLldFldComponent, a subclass) sets true — GetLDSubGroupDetails'
+  // IsFLD. And what its rows are called in messages.
+  protected readonly isFLD: boolean = false;
+  protected readonly itemLabel: string = "sub-group";
 
   // switchMap drops a still-running fetch for a view that's no longer picked.
   private readonly groupsRequest$ = new Subject<number | null>();
   private readonly subscriptions = new Subscription();
 
-  constructor(private lldService: NxLldService, private dialog: MatDialog, private cdr: ChangeDetectorRef, private zone: NgZone) {
+  constructor(protected lldService: NxLldService, protected dialog: MatDialog, private cdr: ChangeDetectorRef, private zone: NgZone) {
     // observeOn(asap): applied on the next tick, not mid-check.
     this.permitted = this.lldService.hasPermission;
     this.subscriptions.add(
@@ -162,7 +167,7 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
       this.actionError = "";
     });
     this.lldService
-      .getSeriesSubGroup(groupId, id, this.token)
+      .getSeriesSubGroup(groupId, id, this.token, this.isFLD)
       .pipe(
         finalize(() =>
           this.refresh(() => {
@@ -175,7 +180,7 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
         next: subGroup => this.refresh(() => this.openDialog(groupId, subGroup)),
         error: (err: unknown) => {
           console.error("[LLD] GetLDSubGroupDetails failed:", apiErrorMessage(err), err);
-          this.refresh(() => (this.actionError = `Couldn't load the sub-group: ${apiErrorMessage(err)}`));
+          this.refresh(() => (this.actionError = `Couldn't load the ${this.itemLabel}: ${apiErrorMessage(err)}`));
         }
       });
   }
@@ -186,7 +191,10 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
     }
     this.dialog
       .open<NxLldConfirmDialogComponent, LldConfirmDialogData, boolean>(NxLldConfirmDialogComponent, {
-        data: { title: "Delete Sub-group", message: `Delete this sub-group of "${row.group.name}"?` }
+        data: {
+          title: `Delete ${this.itemLabel.replace(/^./, c => c.toUpperCase())}`,
+          message: `Delete ${row.subGroup.equipmentName ? `"${row.subGroup.equipmentName}"` : `this ${this.itemLabel}`} of "${row.group.name}"?`
+        }
       })
       .afterClosed()
       .subscribe(confirmed => {
@@ -203,18 +211,21 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
       });
   }
 
-  private openDialog(groupId: number | null, subGroup?: LldSeriesSubGroup): void {
+  protected openDialog(groupId: number | null, subGroup?: LldSeriesSubGroup): void {
     if (!this.hasPermission || !this.groups.length) {
       return;
     }
-    // The groups without the tab-only sub-group lists.
-    const groups = this.groups.map(({ subGroups, seriesSubGroups, ...group }) => group);
+    // An equipment is mapped once: the ones already in the view's other
+    // sub-groups show disabled in the popup's Equipment list.
+    const usedEquipmentIds = this.otherSubGroups(subGroup)
+      .map(s => s.equipmentId)
+      .filter((id): id is number => id != null);
     const ref = this.dialog.open<NxLldSeriesSubGroupDialogComponent, LldSeriesSubGroupDialogData, LldSeriesSubGroup>(
       NxLldSeriesSubGroupDialogComponent,
       {
         width: "480px",
         maxWidth: "95vw",
-        data: { subGroup, groups, groupId, token: this.token }
+        data: { subGroup, groups: this.dialogGroups(), groupId, token: this.token, usedEquipmentIds }
       }
     );
     // An inline save (capacity / service role) changes what the table shows.
@@ -225,6 +236,16 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
         this.reload();
       }
     });
+  }
+
+  // The groups without the tab-only sub-group lists.
+  protected dialogGroups(): LldGroup[] {
+    return this.groups.map(({ subGroups, seriesSubGroups, ...group }) => group);
+  }
+
+  // Every loaded sub-group of the view but the one being edited.
+  protected otherSubGroups(editing?: LldSeriesSubGroup): LldSeriesSubGroup[] {
+    return this.groups.reduce<LldSeriesSubGroup[]>((all, g) => all.concat(g.seriesSubGroups), []).filter(s => editing?.id == null || s.id !== editing.id);
   }
 
   private loadGroupTypes(): void {
@@ -246,6 +267,10 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
   // so parallel GetLDSeries calls would cancel each other. A new run
   // replaces one still going.
   private loadSeries(): void {
+    // The Future tab shows no status (an equipment yet to come).
+    if (this.isFLD) {
+      return;
+    }
     const typeIds = new Set(this.groups.map(g => groupTypeId(g.type, this.typeOptions)).filter((id): id is number => id != null));
     this.seriesLoad.unsubscribe();
     this.seriesLoad = from([...typeIds])
@@ -274,7 +299,7 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
   private loadSubGroups(groups: LldGroupWithSubGroups[]): Observable<LldSubGroupsLoad> {
     const perGroup = from(groups.filter(g => g.id != null)).pipe(
       concatMap(group =>
-        this.lldService.getSeriesSubGroups(group.id!, this.token).pipe(
+        this.lldService.getSeriesSubGroups(group.id!, this.token, this.isFLD).pipe(
           catchError((err: unknown) => {
             console.error(`[LLD] GetLDSubGroupDetails (GID ${group.id}) failed:`, apiErrorMessage(err), err);
             return of<LldSeriesSubGroup[]>([]);
@@ -334,7 +359,7 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
     );
   }
 
-  private reload(): void {
+  protected reload(): void {
     this.groupsRequest$.next(this.viewId);
   }
 
@@ -342,7 +367,7 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
   // outside Angular's zone — either way an async result alone wouldn't
   // redraw. Every async update goes through here: back in the zone, marked
   // for check.
-  private refresh(update: () => void): void {
+  protected refresh(update: () => void): void {
     this.zone.run(() => {
       update();
       this.cdr.markForCheck();

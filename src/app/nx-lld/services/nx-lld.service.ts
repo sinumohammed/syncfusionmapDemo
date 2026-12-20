@@ -6,6 +6,8 @@ import { dcTag } from "../model/dc-tag.model";
 import {
   LldApiResult,
   LldApiStatus,
+  LldCapacityMap,
+  LldCapacityMapResponse,
   LldEquipment,
   LldSmartAttribute,
   LldEquipmentAttributeResponse,
@@ -74,6 +76,9 @@ export const LLD_SUBGROUP_DETAILS_URL = "LimitDiagram/GetLDSubGroupDetails";
 // The split Sub-groups tab's save: add (subGroupID 0), edit AND delete
 // (isDeleted true), same URL (see toSubGroupRequest()).
 export const LLD_SAVE_SERIES_SUBGROUP_URL = "LimitDiagram/SaveLDSubGroup";
+// Every equipment type's Capacity Types (see getCapacityMap()) — the Future
+// (FLD) popup's Capacity Type list.
+export const LLD_CAPACITY_MAP_URL = "LimitDiagram/GetEquipmentCapacityMap";
 // TODO(host): the LLD viewer's data call (BSW / TGOR / RF / Minimum Bar /
 // deferments …) — URL, request and response are guesses; the mock answers.
 export const LLD_LD_DATA_URL = "LimitDiagram/GetLDData";
@@ -105,6 +110,8 @@ const MOCK_SERIES_URL = "assets/mock-api/lld-series.json";
 const MOCK_EQUIPMENTS_URL = "assets/mock-api/lld-equipments.json";
 // A real GetEquipmentDetails response — every equipment answers with it.
 const MOCK_EQUIPMENT_DETAILS_URL = "assets/mock-api/lld-equipment-details.json";
+// The real GetEquipmentCapacityMap response.
+const MOCK_CAPACITY_MAP_URL = "assets/mock-api/lld-capacity-map.json";
 // A made-up LD data response; the mock adjusts it to the request.
 const MOCK_LD_DATA_URL = "assets/mock-api/lld-ld-data.json";
 // Who the mock "server" stamps as a view's creator / modifier (the real API
@@ -577,6 +584,24 @@ export class NxLldService {
   }
   private readonly equipmentsCache = new Map<number, Observable<LldEquipment[]>>();
 
+  // Every equipment type's Capacity Types: GetEquipmentCapacityMap, the
+  // body empty. Fetched once (it doesn't change with the view).
+  getCapacityMap(token: string): Observable<LldCapacityMap[]> {
+    return this.cached(this.capacityMapCache, "all", () =>
+      (USE_MOCK
+        ? this.http.get<LldApiResult<LldCapacityMapResponse[]>>(MOCK_CAPACITY_MAP_URL).pipe(delay(MOCK_LATENCY_MS))
+        : this.post<LldApiResult<LldCapacityMapResponse[]>>(LLD_CAPACITY_MAP_URL, null, token)
+      ).pipe(
+        map((result: LldApiResult<LldCapacityMapResponse[]>) =>
+          (unwrapResult(result) ?? [])
+            .filter(row => row?.CapacityEquipmentMapId != null)
+            .map(row => ({ id: row.CapacityEquipmentMapId, capacityType: row.CapacityType ?? "", elementType: row.ElementType ?? "" }))
+        )
+      )
+    );
+  }
+  private readonly capacityMapCache = new Map<string, Observable<LldCapacityMap[]>>();
+
   // An equipment's attributes: GetEquipmentDetails?EquipmentId=, the body
   // empty. Not cached — the values change (and the inline saves change them).
   getEquipmentDetails(equipmentId: number, token: string): Observable<LldEquipmentDetails> {
@@ -791,7 +816,9 @@ export class NxLldService {
       return this.mockReady$.pipe(
         delay(MOCK_LATENCY_MS),
         mergeMap(() => {
-          const found = this.store.seriesSubGroups.find(s => s.id === subGroupId && s.groupId === groupId && !s.isDeleted);
+          const found = this.store.seriesSubGroups.find(
+            s => s.id === subGroupId && s.groupId === groupId && !s.isDeleted && !!s.isFLD === isFLD
+          );
           return found ? of({ ...found }) : mockError(404, `Sub-group ${subGroupId} not found`);
         })
       );

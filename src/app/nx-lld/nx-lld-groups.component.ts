@@ -1,9 +1,9 @@
-import { ChangeDetectorRef, Component, Input, NgZone, OnChanges, OnDestroy, SimpleChanges } from "@angular/core";
+import { ChangeDetectorRef, Component, EventEmitter, Input, NgZone, OnChanges, OnDestroy, Output, SimpleChanges } from "@angular/core";
 import { MatDialog } from "@angular/material/dialog";
 import { ColDef, ColumnApi, GridApi, GridReadyEvent } from "ag-grid-community";
 import { asapScheduler, Observable, of, Subject, Subscription } from "rxjs";
 import { catchError, filter, finalize, observeOn, switchMap } from "rxjs/operators";
-import { LldGroup, LldGroupTypeOption, LldGroupWithSubGroups, LldView } from "./model/nx-lld.model";
+import { LldGroup, LldGroupTypeOption, LldGroupWithSubGroups, LldSaveMessage, LldView } from "./model/nx-lld.model";
 import { apiErrorMessage, LldViewSelection, NxLldService, selectedViewId } from "./services/nx-lld.service";
 import { LldGroupDialogData, NxLldGroupDialogComponent } from "./nx-lld-group-dialog.component";
 import { LldConfirmDialogData, NxLldConfirmDialogComponent } from "./nx-lld-confirm-dialog.component";
@@ -39,6 +39,10 @@ export class NxLldGroupsComponent implements OnChanges, OnDestroy {
   // GetLDGroupTypes (label GroupType, value ElementTypeId) — for the Type
   // column; empty until they load.
   typeOptions: LldGroupTypeOption[] = [];
+  // The server's answer to every group add / edit / delete — StatusMessage
+  // on success ("Updated successfully."), the error otherwise — for the
+  // host's toast: (statusMessage)="toast.show($event.message, ...)".
+  @Output() readonly statusMessage = new EventEmitter<LldSaveMessage>();
   // An Edit fetching its group, or a Delete running.
   busy = false;
   viewId: number | null = null;
@@ -91,6 +95,11 @@ export class NxLldGroupsComponent implements OnChanges, OnDestroy {
     private cdr: ChangeDetectorRef,
     private zone: NgZone
   ) {
+    this.subscriptions.add(
+      this.lldService.saveMessage$
+        .pipe(filter(message => message.item === "group"))
+        .subscribe(message => this.refresh(() => this.statusMessage.emit(message)))
+    );
     // observeOn(asap): applied on the next tick, not mid-check.
     this.permitted = this.lldService.hasPermission;
     this.subscriptions.add(

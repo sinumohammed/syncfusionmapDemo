@@ -1,6 +1,6 @@
 import { Component } from "@angular/core";
 import { dcTag } from "../../nx-lld/model/dc-tag.model";
-import { parseViewUnitSelection } from "../../nx-lld/model/nx-lld.model";
+import { LldSaveMessage, parseViewUnitSelection } from "../../nx-lld/model/nx-lld.model";
 import { LldViewSelectConfig } from "../../nx-lld/nx-lld-view-select.component";
 
 // "/lld-split" page — the LLD screen split into separate components, as the
@@ -28,6 +28,19 @@ export class LldSplitComponent {
   // TODO(host): the picked unit type ("oil") — for the screens below, once
   // they use it.
   selectedUnit: string | null = null;
+
+  // TODO(host): your shared toast service instead — e.g.
+  //   this.toastService.show(message.message, message.status ? "success" : "error");
+  toast: LldSaveMessage | null = null;
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  onStatusMessage(message: LldSaveMessage): void {
+    console.log("[LLD demo] status message:", message.message, message);
+    this.toast = message;
+    if (this.toastTimer) {
+      clearTimeout(this.toastTimer);
+    }
+    this.toastTimer = setTimeout(() => (this.toast = null), 4000);
+  }
 
   // The header's view + unit, in one event.
   onSelectionChange(value: string): void {

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from "@angular/core";
 import { dcTag } from "../../nx-lld/model/dc-tag.model";
+import { LldSaveMessage } from "../../nx-lld/model/nx-lld.model";
 import { LldViewSelectConfig } from "../../nx-lld/nx-lld-view-select.component";
 
 // Stands in for the host app's own header (its own module, LldHeaderModule,
@@ -17,6 +18,7 @@ import { LldViewSelectConfig } from "../../nx-lld/nx-lld-view-select.component";
         [hierarchyTags]="hierarchyTags"
         [config]="viewSelectConfig"
         (selectionChange)="selectionChange.emit($event)"
+        (statusMessage)="statusMessage.emit($event)"
       ></app-nx-lld-view-select>
     </header>
   `,
@@ -45,4 +47,6 @@ export class LldHeaderComponent {
   @Input() hierarchyTags: dcTag[] | null = null;
   @Input() viewSelectConfig: LldViewSelectConfig = { showToolbar: true };
   @Output() readonly selectionChange = new EventEmitter<string>();
+  // The dropdown's view save / delete answers, passed on for the toast.
+  @Output() readonly statusMessage = new EventEmitter<LldSaveMessage>();
 }

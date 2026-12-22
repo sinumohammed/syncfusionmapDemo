@@ -23,6 +23,9 @@ import {
   LldLdDataRequest,
   LldLdDataResponse,
   LldLookups,
+  LldSaveAction,
+  LldSaveItem,
+  LldSaveMessage,
   LldSaveViewRequest,
   LldSeries,
   LldSeriesResponse,
@@ -463,10 +466,39 @@ export class NxLldService {
   private readonly saveFailedSubject = new Subject<string>();
   readonly saveFailed$: Observable<string> = this.saveFailedSubject.asObservable();
 
-  // Reports a failed save on saveFailed$, then rethrows it to the caller.
-  private reportSaveFailure<T>() {
+  // Every save / delete's outcome — view, group, sub-group, future
+  // equipment: the server's StatusMessage ("Created successfully.",
+  // "Updated successfully.") on success, the failure's message otherwise.
+  // Each tab re-emits its own items as its (statusMessage) output, so the
+  // host can toast it:
+  //   <app-nx-lld-subgroups (statusMessage)="toast($event)">
+  private readonly saveMessageSubject = new Subject<LldSaveMessage>();
+  readonly saveMessage$: Observable<LldSaveMessage> = this.saveMessageSubject.asObservable();
+
+  // A save went through: its StatusMessage on saveMessage$ (the mock — or
+  // a server that sends none — gets the server's usual wording).
+  private reportSaved(item: LldSaveItem, action: LldSaveAction, id: number | null | undefined, result?: LldApiStatus): void {
+    const fallback = action === "add" ? "Created successfully." : action === "delete" ? "Deleted successfully." : "Updated successfully.";
+    const message: LldSaveMessage = {
+      status: true,
+      message: result?.StatusMessage || fallback,
+      warning: result?.Warning || null,
+      item,
+      action,
+      id: id ?? null
+    };
+    console.log(`[LLD] ${item} ${action}: ${message.message}`, message);
+    this.saveMessageSubject.next(message);
+  }
+
+  // Reports a failed save on saveFailed$ and saveMessage$, then rethrows it
+  // to the caller.
+  private reportSaveFailure<T>(item: LldSaveItem, action: LldSaveAction, id?: number | null) {
     return catchError<T, Observable<never>>((err: unknown) => {
-      this.saveFailedSubject.next(apiErrorMessage(err));
+      const text = apiErrorMessage(err);
+      console.error(`[LLD] ${item} ${action} failed: ${text}`, err);
+      this.saveFailedSubject.next(text);
+      this.saveMessageSubject.next({ status: false, message: text, warning: null, item, action, id: id ?? null });
       return throwError(() => err);
     });
   }
@@ -477,6 +509,7 @@ export class NxLldService {
   // with Status false — the popup shows its message.
   saveView(view: LldView, token: string): Observable<LldView> {
     const request = toSaveViewRequest(view);
+    const action: LldSaveAction = view.status === LldViewStatus.Deleted ? "delete" : view.id != null ? "edit" : "add";
     // TEMP: to check the SaveLD payload while testing — remove afterwards.
     console.log("[LLD] SaveLD payload", request);
     // Every remembered list is stale now, and so are this view's remembered
@@ -510,14 +543,19 @@ export class NxLldService {
             : { ...view, createdBy: MOCK_USER, createdOn: now };
           return of(this.upsert("views", stamped));
         }),
+        tap(saved => this.reportSaved("view", action, saved.id)),
         forgetViews,
-        this.reportSaveFailure()
+        this.reportSaveFailure("view", action, view.id)
       );
     }
     return this.post<LldApiStatus>(LLD_SAVE_VIEW_URL, request, token).pipe(
-      map(result => ({ ...view, id: assertOk(result).ID || view.id })),
+      map(result => {
+        const saved = { ...view, id: assertOk(result).ID || view.id };
+        this.reportSaved("view", action, saved.id, result);
+        return saved;
+      }),
       forgetViews,
-      this.reportSaveFailure()
+      this.reportSaveFailure("view", action, view.id)
     );
   }
 
@@ -761,6 +799,7 @@ export class NxLldService {
   // and shows it (see savedGroupId()).
   saveGroup(group: LldGroup, token: string): Observable<LldGroup> {
     const request = toGroupRequest(group);
+    const action: LldSaveAction = group.isDeleted ? "delete" : group.id != null ? "edit" : "add";
     // TEMP: to check the SaveLDGroup payload while testing — remove afterwards.
     console.log(`[LLD] SaveLDGroup payload (${request.IsDeleted ? "delete" : request.GroupID ? "edit" : "add"})`, request);
     if (USE_MOCK) {
@@ -777,12 +816,17 @@ export class NxLldService {
             ? mockError(409, `This view already has a group named "${group.name}"`)
             : of(this.upsert("groups", group));
         }),
-        this.reportSaveFailure()
+        tap(saved => this.reportSaved("group", action, saved.id)),
+        this.reportSaveFailure("group", action, group.id)
       );
     }
     return this.post<LldApiStatus>(LLD_SAVE_GROUP_URL, request, token).pipe(
-      map(result => ({ ...group, id: savedGroupId(result) })),
-      this.reportSaveFailure()
+      map(result => {
+        const saved = { ...group, id: savedGroupId(result) };
+        this.reportSaved("group", action, saved.id, result);
+        return saved;
+      }),
+      this.reportSaveFailure("group", action, group.id)
     );
   }
 
@@ -842,6 +886,8 @@ export class NxLldService {
   // the API reports one (ID).
   saveSeriesSubGroup(subGroup: LldSeriesSubGroup, token: string): Observable<LldSeriesSubGroup> {
     const request = toSubGroupRequest(subGroup);
+    const item: LldSaveItem = subGroup.isFLD ? "future equipment" : "sub-group";
+    const action: LldSaveAction = subGroup.isDeleted ? "delete" : subGroup.id != null ? "edit" : "add";
     // TEMP: to check the SaveLDSubGroup payload while testing — remove afterwards.
     console.log(`[LLD] SaveLDSubGroup payload (${request.isDeleted ? "delete" : request.subGroupID ? "edit" : "add"})`, request);
     if (USE_MOCK) {
@@ -851,11 +897,18 @@ export class NxLldService {
           return subGroup;
         }
         return this.upsert("seriesSubGroups", subGroup);
-      }).pipe(this.reportSaveFailure<LldSeriesSubGroup>());
+      }).pipe(
+        tap(saved => this.reportSaved(item, action, saved.id)),
+        this.reportSaveFailure<LldSeriesSubGroup>(item, action, subGroup.id)
+      );
     }
     return this.post<LldApiStatus>(LLD_SAVE_SERIES_SUBGROUP_URL, request, token).pipe(
-      map(result => ({ ...subGroup, id: assertOk(result).ID || subGroup.id })),
-      this.reportSaveFailure<LldSeriesSubGroup>()
+      map(result => {
+        const saved = { ...subGroup, id: assertOk(result).ID || subGroup.id };
+        this.reportSaved(item, action, saved.id, result);
+        return saved;
+      }),
+      this.reportSaveFailure<LldSeriesSubGroup>(item, action, subGroup.id)
     );
   }
 

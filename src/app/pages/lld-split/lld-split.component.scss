@@ -23,3 +23,21 @@
   max-width: 55%;
   height: 48px;
 }
+
+// The demo's toast (the host uses its shared toast service).
+.lld-split-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1100;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: 6px;
+  background: #1e7e34;
+  color: #fff;
+  font-size: 13px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+.lld-split-toast--error {
+  background: #c62828;
+}

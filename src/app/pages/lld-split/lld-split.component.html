@@ -3,7 +3,13 @@
   [hierarchyTags]="hierarchyTags"
   [viewSelectConfig]="viewSelectConfig"
   (selectionChange)="onSelectionChange($event)"
+  (statusMessage)="onStatusMessage($event)"
 ></app-lld-header>
+
+<!-- Stands in for the host's shared toast service. -->
+<div class="lld-split-toast" *ngIf="toast" [class.lld-split-toast--error]="!toast.status" role="status" aria-live="polite">
+  {{ toast.message }}
+</div>
 
 <!-- matTabContent: each tab is built when opened, so it refetches — a group
      added in Groups shows up in Sub-groups' picker. -->
@@ -18,17 +24,17 @@
     </mat-tab>
     <mat-tab label="Groups">
       <ng-template matTabContent>
-        <app-nx-lld-groups [viewSelection]="viewSelection" [hasPermission]="hasPermission"></app-nx-lld-groups>
+        <app-nx-lld-groups [viewSelection]="viewSelection" [hasPermission]="hasPermission" (statusMessage)="onStatusMessage($event)"></app-nx-lld-groups>
       </ng-template>
     </mat-tab>
     <mat-tab label="Sub-groups">
       <ng-template matTabContent>
-        <app-nx-lld-subgroups [viewSelection]="viewSelection" [hasPermission]="hasPermission"></app-nx-lld-subgroups>
+        <app-nx-lld-subgroups [viewSelection]="viewSelection" [hasPermission]="hasPermission" (statusMessage)="onStatusMessage($event)"></app-nx-lld-subgroups>
       </ng-template>
     </mat-tab>
     <mat-tab label="Future">
       <ng-template matTabContent>
-        <app-nx-lld-fld [viewSelection]="viewSelection" [hasPermission]="hasPermission"></app-nx-lld-fld>
+        <app-nx-lld-fld [viewSelection]="viewSelection" [hasPermission]="hasPermission" (statusMessage)="onStatusMessage($event)"></app-nx-lld-fld>
       </ng-template>
     </mat-tab>
   </mat-tab-group>

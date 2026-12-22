@@ -1,8 +1,8 @@
-import { ChangeDetectorRef, Component, Input, NgZone, OnChanges, OnDestroy, SimpleChanges } from "@angular/core";
+import { ChangeDetectorRef, Component, EventEmitter, Input, NgZone, OnChanges, OnDestroy, Output, SimpleChanges } from "@angular/core";
 import { MatDialog } from "@angular/material/dialog";
 import { asapScheduler, concat, from, Observable, of, Subject, Subscription } from "rxjs";
-import { catchError, concatMap, finalize, map, observeOn, switchMap } from "rxjs/operators";
-import { groupTypeId, LldGroup, LldGroupTypeOption, LldGroupWithSubGroups, LldSeries, LldSeriesSubGroup, toStatusSeries } from "./model/nx-lld.model";
+import { catchError, concatMap, filter, finalize, map, observeOn, switchMap } from "rxjs/operators";
+import { groupTypeId, LldGroup, LldGroupTypeOption, LldGroupWithSubGroups, LldSaveItem, LldSaveMessage, LldSeries, LldSeriesSubGroup, toStatusSeries } from "./model/nx-lld.model";
 import { apiErrorMessage, LldViewSelection, NxLldService, selectedViewId } from "./services/nx-lld.service";
 import { LldSeriesSubGroupDialogData, NxLldSeriesSubGroupDialogComponent } from "./nx-lld-series-subgroup-dialog.component";
 import { LldConfirmDialogData, NxLldConfirmDialogComponent } from "./nx-lld-confirm-dialog.component";
@@ -51,6 +51,11 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
     return this.permitted;
   }
   private permitted = false;
+  // The server's answer to every add / edit / delete made from this tab
+  // (its popup included) — StatusMessage on success ("Updated
+  // successfully."), the error otherwise — for the host's toast:
+  //   (statusMessage)="toast.show($event.message, $event.status ? 'success' : 'error')"
+  @Output() readonly statusMessage = new EventEmitter<LldSaveMessage>();
 
   readonly allGroups = LLD_ALL_GROUPS;
   viewId: number | null = null;
@@ -73,7 +78,7 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
   // (NxLldFldComponent, a subclass) sets true — GetLDSubGroupDetails'
   // IsFLD. And what its rows are called in messages.
   protected readonly isFLD: boolean = false;
-  protected readonly itemLabel: string = "sub-group";
+  protected readonly itemLabel: LldSaveItem = "sub-group";
 
   // switchMap drops a still-running fetch for a view that's no longer picked.
   private readonly groupsRequest$ = new Subject<number | null>();
@@ -84,6 +89,13 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
     this.permitted = this.lldService.hasPermission;
     this.subscriptions.add(
       this.lldService.hasPermission$.pipe(observeOn(asapScheduler)).subscribe(value => this.refresh(() => (this.permitted = value)))
+    );
+    // Only this tab's items: sub-groups here, future equipment in the Future
+    // tab (itemLabel — read at emit time, after the subclass set it).
+    this.subscriptions.add(
+      this.lldService.saveMessage$
+        .pipe(filter(message => message.item === this.itemLabel))
+        .subscribe(message => this.refresh(() => this.statusMessage.emit(message)))
     );
     this.subscriptions.add(
       this.groupsRequest$

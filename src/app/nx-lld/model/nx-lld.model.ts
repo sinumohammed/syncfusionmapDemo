@@ -15,6 +15,24 @@ export interface LldApiStatus {
   ID?: number | null;
 }
 
+// What a save / delete reported — the server's StatusMessage ("Updated
+// successfully.") on success, the failure's message otherwise. Every LLD
+// save goes out on NxLldService.saveMessage$, and each tab re-emits its
+// own as (statusMessage) for the host's toast.
+export type LldSaveItem = "view" | "group" | "sub-group" | "future equipment";
+export type LldSaveAction = "add" | "edit" | "delete";
+export interface LldSaveMessage {
+  // The envelope's Status: true = saved, false = failed.
+  status: boolean;
+  message: string;
+  // The envelope's Warning, when it sent one.
+  warning: string | null;
+  item: LldSaveItem;
+  action: LldSaveAction;
+  // The saved record's id (the envelope's ID), when known.
+  id: number | null;
+}
+
 // An envelope carrying a payload (GetSubSurfaceOperations does; GetStations
 // returns a bare array, SaveLD an envelope with no Value).
 export interface LldApiResult<T> extends LldApiStatus {

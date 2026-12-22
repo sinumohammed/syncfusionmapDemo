@@ -1,8 +1,8 @@
 import { ChangeDetectorRef, Component, DoCheck, EventEmitter, Input, NgZone, OnDestroy, Output } from "@angular/core";
 import { MatDialog } from "@angular/material/dialog";
 import { asapScheduler, forkJoin, Observable, of, Subject, Subscription } from "rxjs";
-import { catchError, finalize, map, observeOn, switchMap } from "rxjs/operators";
-import { LldUnitOption, LldView, parseUnitOptions, toViewUnitSelection } from "./model/nx-lld.model";
+import { catchError, filter, finalize, map, observeOn, switchMap } from "rxjs/operators";
+import { LldSaveMessage, LldUnitOption, LldView, parseUnitOptions, toViewUnitSelection } from "./model/nx-lld.model";
 import { dcTag } from "./model/dc-tag.model";
 import { apiErrorMessage, hierarchyKey, NxLldService, withSubsurfaceId } from "./services/nx-lld.service";
 import { LldViewDialogData, NxLldViewDialogComponent } from "./nx-lld-view-dialog.component";
@@ -72,6 +72,10 @@ export class NxLldViewSelectComponent implements DoCheck, OnDestroy {
   // has it, else takes its first) is still one event. Also
   // re-emitted when the picked view's row is reloaded after an edit.
   @Output() readonly selectionChange = new EventEmitter<string>();
+  // The server's answer to every view add / edit / delete made here —
+  // StatusMessage on success ("Updated successfully."), the error
+  // otherwise — for the host's toast: (statusMessage)="toast.show(...)".
+  @Output() readonly statusMessage = new EventEmitter<LldSaveMessage>();
 
   views: LldView[] = [];
   selectedViewId: number | null = null;
@@ -98,6 +102,7 @@ export class NxLldViewSelectComponent implements DoCheck, OnDestroy {
   private readonly viewsRequest$ = new Subject<LldViewsRequest>();
   private readonly viewsSub: Subscription;
   private readonly permissionSub: Subscription;
+  private readonly messageSub: Subscription;
   private loadedHierarchyKey: string | null = null;
   private emittedSelection: LldEmittedSelection | null = null;
 
@@ -110,6 +115,9 @@ export class NxLldViewSelectComponent implements DoCheck, OnDestroy {
     // observeOn(asap): the value can be set by a component checked AFTER
     // this one (a tab below the header) — applied on the next tick instead
     // of mid-check.
+    this.messageSub = this.lldService.saveMessage$
+      .pipe(filter(message => message.item === "view"))
+      .subscribe(message => this.refresh(() => this.statusMessage.emit(message)));
     this.permitted = this.lldService.hasPermission;
     this.permissionSub = this.lldService.hasPermission$
       .pipe(observeOn(asapScheduler))
@@ -150,6 +158,7 @@ export class NxLldViewSelectComponent implements DoCheck, OnDestroy {
   ngOnDestroy(): void {
     this.viewsSub.unsubscribe();
     this.permissionSub.unsubscribe();
+    this.messageSub.unsubscribe();
   }
 
   onSelectionChange(): void {

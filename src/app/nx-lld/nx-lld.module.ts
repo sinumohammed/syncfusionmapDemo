@@ -29,6 +29,8 @@ import { NxLldSubGroupDialogComponent } from "./nx-lld-subgroup-dialog.component
 import { NxLldSubGroupsComponent } from "./nx-lld-subgroups.component";
 import { NxLldViewDetailsComponent } from "./nx-lld-view-details.component";
 import { NxLldViewDialogComponent } from "./nx-lld-view-dialog.component";
+// TODO(host): the host's own <nibras-table> — import its module instead (see the stand-in).
+import { NibrasTableComponent } from "./stand-ins/nibras-table.component";
 
 // Self-contained like the other nx-* modules: import NxLldModule and drop
 // <app-nx-lld-config></app-nx-lld-config> where the LLD screen should render.
@@ -56,7 +58,8 @@ import { NxLldViewDialogComponent } from "./nx-lld-view-dialog.component";
     NxLldFldComponent,
     NxLldFldDialogComponent,
     NxLldLdFilterComponent,
-    NxLldViewStationsComponent
+    NxLldViewStationsComponent,
+    NibrasTableComponent
   ],
   imports: [
     CommonModule,

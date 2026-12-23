@@ -1,11 +1,16 @@
 import { ChangeDetectorRef, Component, EventEmitter, Input, NgZone, OnChanges, OnDestroy, Output, SimpleChanges } from "@angular/core";
 import { MatDialog } from "@angular/material/dialog";
+import { GridApi, GridReadyEvent, ICellRendererParams } from "ag-grid-community";
 import { asapScheduler, concat, from, Observable, of, Subject, Subscription } from "rxjs";
 import { catchError, concatMap, filter, finalize, map, observeOn, switchMap } from "rxjs/operators";
 import { groupTypeId, LldGroup, LldGroupTypeOption, LldGroupWithSubGroups, LldSaveItem, LldSaveMessage, LldSeries, LldSeriesSubGroup, toStatusSeries } from "./model/nx-lld.model";
 import { apiErrorMessage, LldViewSelection, NxLldService, selectedViewId } from "./services/nx-lld.service";
 import { LldSeriesSubGroupDialogData, NxLldSeriesSubGroupDialogComponent } from "./nx-lld-series-subgroup-dialog.component";
 import { LldConfirmDialogData, NxLldConfirmDialogComponent } from "./nx-lld-confirm-dialog.component";
+import { chipCell, formatNumber, roleCell, seriesCell, spinnerCell, visibleCell } from "./nx-lld-grid-cells";
+// TODO(host): the host's own ColumnConfig and SharedCommonService (see the stand-ins).
+import { ColumnConfig, ValueType } from "./stand-ins/column-config.model";
+import { SharedCommonService } from "./stand-ins/shared-common.service";
 
 // The Group dropdown's "All" — 0 like GetLDGroupDetails' GID 0. Not null:
 // mat-select treats a null option as "no selection" and shows it empty.
@@ -19,10 +24,26 @@ type LldSubGroupsLoad =
   | { kind: "done" };
 
 // A sub-group row with the group it belongs to and its series.
-interface LldSubGroupRow {
+export interface LldSubGroupRow {
   subGroup: LldSeriesSubGroup;
   group: LldGroupWithSubGroups;
   series: LldSeries | null;
+}
+
+// One <nibras-table> row: the row's values flat (what the columns'
+// fieldName read), plus the row itself for Edit / Delete.
+export interface LldSubGroupGridRow {
+  id: number | null;
+  groupName: string;
+  typeName: string;
+  equipmentName: string;
+  isPrimary: boolean | null;
+  serviceType: string | null;
+  capacity: number | null;
+  series: LldSeries | null;
+  isVisible: boolean;
+  startYear: number | null;
+  row: LldSubGroupRow;
 }
 
 // The Sub-groups tab ("Equipment Sub-groups Mapping"): a Group dropdown
@@ -47,6 +68,12 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
   @Input() set hasPermission(value: boolean) {
     this.lldService.setHasPermission(value);
   }
+  // <nibras-table>'s rows and columns (the Edit / Delete columns only with
+  // the permission).
+  gridRows: LldSubGroupGridRow[] = [];
+  columnDefs: ColumnConfig[] = this.buildColumns();
+  readonly defaultColDef = { resizable: true };
+  private gridApi: GridApi | null = null;
   get hasPermission(): boolean {
     return this.permitted;
   }
@@ -87,8 +114,16 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
   constructor(protected lldService: NxLldService, protected dialog: MatDialog, private cdr: ChangeDetectorRef, private zone: NgZone) {
     // observeOn(asap): applied on the next tick, not mid-check.
     this.permitted = this.lldService.hasPermission;
+    this.columnDefs = this.buildColumns();
     this.subscriptions.add(
-      this.lldService.hasPermission$.pipe(observeOn(asapScheduler)).subscribe(value => this.refresh(() => (this.permitted = value)))
+      this.lldService.hasPermission$.pipe(observeOn(asapScheduler)).subscribe(value =>
+        this.refresh(() => {
+          if (value !== this.permitted) {
+            this.permitted = value;
+            this.columnDefs = this.buildColumns();
+          }
+        })
+      )
     );
     // Only this tab's items: sub-groups here, future equipment in the Future
     // tab (itemLabel — read at emit time, after the subclass set it).
@@ -123,7 +158,70 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
     return this.groups.find(g => g.id === this.selectedGroupId) ?? null;
   }
 
-  readonly trackRow = (_: number, row: LldSubGroupRow) => row.subGroup.id;
+  onGridReady(event: GridReadyEvent): void {
+    this.gridApi = event?.api ?? null;
+  }
+
+  // The Sub-groups columns; the Future tab overrides (see NxLldFldComponent).
+  protected buildColumns(): ColumnConfig[] {
+    return [
+      { fieldName: "groupName", headerName: "Group", flex: 1, minWidth: 120, cellClass: "nx-lld-cell-strong" },
+      { fieldName: "typeName", headerName: "Equipment Type", width: 150, cellRenderer: (p: ICellRendererParams) => chipCell(p.value) },
+      { fieldName: "equipmentName", headerName: "Equipment", flex: 1, minWidth: 120, valueFormatter: p => p.value || "—" },
+      { fieldName: "isPrimary", headerName: "Service Role", width: 130, cellRenderer: (p: ICellRendererParams) => roleCell(p.value) },
+      { fieldName: "serviceType", headerName: "Capacity Type", width: 130, cellRenderer: (p: ICellRendererParams) => chipCell(p.value) },
+      { fieldName: "capacity", headerName: "Capacity", dataType: ValueType.Number, width: 110, cellClass: "nx-lld-cell-num", valueFormatter: p => formatNumber(p.value) },
+      { fieldName: "series", headerName: "Status", width: 130, isSortable: false, cellRenderer: (p: ICellRendererParams) => seriesCell(p.value) },
+      { fieldName: "isVisible", headerName: "Visible", width: 90, cellClass: "nx-lld-cell-center", cellRenderer: (p: ICellRendererParams) => visibleCell(p.value) },
+      ...this.actionColumns()
+    ];
+  }
+
+  // Edit / Delete — the host's icon cell (SharedCommonService); Edit shows a
+  // spinner while its row's details load. Only with the permission.
+  protected actionColumns(): ColumnConfig[] {
+    if (!this.permitted) {
+      return [];
+    }
+    return ["edit", "delete"].map(colId => ({
+      colId,
+      width: 50,
+      isSortable: false,
+      enableColumnFilter: false,
+      cellRenderer: this.actionCellRenderer()
+    }));
+  }
+
+  private actionCellRenderer() {
+    return (params: ICellRendererParams) => {
+      const data = params?.data as LldSubGroupGridRow | undefined;
+      const colId = params?.colDef?.colId;
+      if (!data || (colId !== "edit" && colId !== "delete")) {
+        return "";
+      }
+      if (colId === "edit" && this.openingId != null && this.openingId === data.id) {
+        return spinnerCell();
+      }
+      return SharedCommonService.createEditableCell(params, true, () => this.onActionClick(colId, data), colId);
+    };
+  }
+
+  // The grid's click comes outside Angular's zone — back in, or nothing
+  // redraws (the popup wouldn't open).
+  private onActionClick(colId: string, data: LldSubGroupGridRow): void {
+    this.zone.run(() => {
+      if (colId === "edit") {
+        this.editSubGroup(data.row);
+      } else if (colId === "delete") {
+        this.deleteSubGroup(data.row);
+      }
+    });
+  }
+
+  // Edit's spinner on / off.
+  private refreshEditCells(): void {
+    this.gridApi?.refreshCells({ columns: ["edit"], force: true });
+  }
 
   onGroupChange(groupId: number): void {
     this.selectedGroupId = groupId;
@@ -177,6 +275,7 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
       this.busy = true;
       this.openingId = id;
       this.actionError = "";
+      this.refreshEditCells();
     });
     this.lldService
       .getSeriesSubGroup(groupId, id, this.token, this.isFLD)
@@ -185,6 +284,7 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
           this.refresh(() => {
             this.busy = false;
             this.openingId = null;
+            this.refreshEditCells();
           })
         )
       )
@@ -266,6 +366,7 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
         next: options =>
           this.refresh(() => {
             this.typeOptions = options;
+            this.updateRows();
             this.loadSeries();
           }),
         error: (err: unknown) => console.error("[LLD] GetLDGroupTypes failed:", apiErrorMessage(err), err)
@@ -369,6 +470,23 @@ export class NxLldSubGroupsComponent implements OnChanges, OnDestroy {
         ),
       []
     );
+    this.gridRows = this.rows.map(row => ({
+      id: row.subGroup.id ?? null,
+      groupName: row.group.name,
+      typeName: this.typeName(row.group),
+      equipmentName: row.subGroup.equipmentName,
+      isPrimary: row.subGroup.isPrimary ?? null,
+      serviceType: row.subGroup.serviceType,
+      capacity: row.subGroup.capacity,
+      series: row.series,
+      isVisible: row.subGroup.isVisible !== false,
+      startYear: row.subGroup.startYear ?? null,
+      row
+    }));
+    // The grid goes with its last row (*ngIf) — a new one reports in again.
+    if (!this.gridRows.length) {
+      this.gridApi = null;
+    }
   }
 
   protected reload(): void {

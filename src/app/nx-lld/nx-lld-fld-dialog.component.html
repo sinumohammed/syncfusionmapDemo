@@ -19,7 +19,7 @@
       <input matInput formControlName="equipmentName" required maxlength="100" placeholder="e.g. T-2001" autocomplete="off" />
       <mat-error *ngIf="form.get('equipmentName')?.hasError('required')">Equipment is required</mat-error>
       <mat-error *ngIf="form.get('equipmentName')?.hasError('duplicate')">
-        {{ equipmentTypeName || "This type" }} already has a future equipment with this name
+        Already added{{ form.get('equipmentName')?.getError('duplicate')?.group ? ' in ' + form.get('equipmentName')?.getError('duplicate')?.group : '' }}
       </mat-error>
     </mat-form-field>
 

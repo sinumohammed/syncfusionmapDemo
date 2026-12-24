@@ -14,14 +14,14 @@ export interface LldFldDialogData {
   // Pre-selected group: the tab's pick (null under All).
   groupId: number | null;
   token: string;
-  // The view's other future equipment (the one being edited left out) — a
-  // name can't repeat within an equipment type.
+  // The view's other future equipment, every group (the one being edited
+  // left out) — a name is used once in the whole view.
   taken: LldSeriesSubGroup[];
 }
 
 // The Future tab's popup ("LD - Future Equipment"): an equipment yet to come,
-// so its name is typed, not picked. Group, Equipment (unique per equipment
-// type among the view's future equipment), Capacity Type (GetEquipmentCapacityMap
+// so its name is typed, not picked. Group, Equipment (unique among all the
+// view's future equipment, any group), Capacity Type (GetEquipmentCapacityMap
 // rows of the group's type — "PUMP" for a Pump group), Capacity, Start Year,
 // Visible. Saved with SaveLDSubGroup as isFLD true, equipmentId 0.
 // TODO(host): the save goes to the mock while USE_MOCK is on.
@@ -61,14 +61,8 @@ export class NxLldFldDialogComponent implements OnDestroy {
       isVisible: [sub?.isVisible ?? true]
     });
     this.subscriptions.add(this.form.valueChanges.subscribe(() => (this.saveError = "")));
-    // A new group: its type's Capacity Types; the name is checked again
-    // against that type's equipment.
-    this.subscriptions.add(
-      this.form.get("groupId")!.valueChanges.subscribe(() => {
-        this.updateCapacityOptions();
-        this.form.get("equipmentName")!.updateValueAndValidity();
-      })
-    );
+    // A new group: its type's Capacity Types.
+    this.subscriptions.add(this.form.get("groupId")!.valueChanges.subscribe(() => this.updateCapacityOptions()));
     // One call after the other — the host's HTTP service cancels parallel
     // calls sharing a token. Group types are cached (the tab loaded them).
     this.listsLoading = true;
@@ -166,27 +160,22 @@ export class NxLldFldDialogComponent implements OnDestroy {
     }
   }
 
-  // The typed name against the view's future equipment of the picked
-  // group's equipment type (trimmed, case ignored). Blank-but-spaces counts
-  // as empty. (Runs before this.form exists, hence the ?.)
+  // The typed name against ALL the view's future equipment, in any group
+  // (trimmed, case ignored) — an equipment is added once. The error names
+  // the group that has it. Blank-but-spaces counts as empty.
   private readonly uniqueNameValidator = (control: AbstractControl): ValidationErrors | null => {
     const raw = control.value;
     const key = equipmentNameKey(raw);
     if (!key) {
       return raw ? { required: true } : null;
     }
-    const groupId = this.form?.get("groupId")?.value;
-    const type = this.typeOf(groupId);
-    if (groupId == null) {
+    const match = this.data.taken.find(s => equipmentNameKey(s.equipmentName) === key);
+    if (!match) {
       return null;
     }
-    return this.data.taken.some(s => equipmentNameKey(s.equipmentName) === key && this.typeOf(s.groupId) === type) ? { duplicate: true } : null;
+    const group = this.data.groups.find(g => g.id === match.groupId)?.name;
+    return { duplicate: { group: group || null } };
   };
-
-  private typeOf(groupId: number | null | undefined): number | null {
-    const type = this.data.groups.find(g => g.id === groupId)?.type;
-    return type == null ? null : Number(type);
-  }
 
   // Back in the zone and marked for check, so the result redraws even when
   // the host's HTTP finishes outside the zone.
